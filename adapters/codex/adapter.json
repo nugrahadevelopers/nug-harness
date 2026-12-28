@@ -1,0 +1,17 @@
+{
+  "label": "Codex CLI",
+  "roles": ["worker"],
+  "session_env": "CODEX_THREAD_ID",
+  "start": ["codex", "--no-daemon", "{model}", "{mode}", "{limits}", "{task}"],
+  "resume": ["codex", "resume", "--no-daemon", "{model}", "{mode}", "{limits}", "{session_id}"],
+  "modes": {
+    "ask": ["--sandbox", "read-only", "--ask-for-approval", "on-request", "-c", "approvals_reviewer=\"user\""],
+    "edit": ["--sandbox", "workspace-write", "--ask-for-approval", "on-request", "-c", "approvals_reviewer=\"user\""],
+    "auto": ["--approve-for-me"]
+  },
+  "limits": [
+    "-c", "sandbox_workspace_write.network_access=false",
+    "-c", "sandbox_workspace_write.writable_roots=[]"
+  ],
+  "brief_note": "Kamu berjalan di sandbox: folder .git, jaringan, dan folder lain terkunci. Jika perintah yang memang bagian dari tugas ditolak sandbox, jalankan lagi dengan meminta izin di luar sandbox (escalated). Dialog itulah tempat pengguna menyetujui. Jangan menyerah dan jangan mencari jalan lain."
+}

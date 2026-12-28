@@ -1,6 +1,6 @@
 # nug-harness
 
-Satu koordinator AI yang membagi pekerjaan ke banyak worker, di dalam terminal [Herdr](https://herdr.dev/). Koordinator dan worker dijalankan dengan Antigravity CLI (`agy`). Agent lain bisa ditambahkan lewat adapter.
+Satu koordinator AI yang membagi pekerjaan ke banyak worker, di dalam terminal [Herdr](https://herdr.dev/). Koordinator dijalankan dengan Antigravity CLI (`agy`). Worker bisa memakai `agy` atau Codex CLI (`codex`), dan agent lain bisa ditambahkan lewat adapter.
 
 Anda cukup berbicara dengan koordinator. Ia menjalankan satu worker untuk setiap pekerjaan, meneruskan tugas, dan membawa kembali hal yang perlu Anda putuskan.
 
@@ -20,7 +20,7 @@ flowchart LR
 - **Semua tercatat**, sehingga pekerjaan lama bisa dilacak dan sesi yang mati bisa dilanjutkan.
 - **Commit, push, PR, dan deploy selalu meminta izin** di tab worker.
 
-Proyek ini masih awal dan baru diuji di satu Mac dengan Antigravity CLI. Idenya berasal dari video "Programmer Wajib Punya AI Agent Harness".
+Proyek ini masih awal dan baru diuji di satu Mac dengan Antigravity CLI dan Codex CLI. Idenya berasal dari video "Programmer Wajib Punya AI Agent Harness".
 
 ## Kebutuhan
 
@@ -85,6 +85,26 @@ Pekerjaan bisa ditutup dengan dua cara. Lewat koordinator, ia merangkum laporan 
 
 Catatan yang diakhiri waktu akan ditunda, misalnya `balas Andi besok 9`, `cek server 2j`, `kirim laporan jumat`, atau `telepon bank nanti sore`.
 
+## Memakai Codex
+
+Siapkan sekali per komputer:
+
+```bash
+nug setup-agent codex
+```
+
+Perintah ini menulis satu aturan ke `~/.codex/rules/nug-harness.rules`, yang mengizinkan `nug progress` dan `nug show` berjalan tanpa bertanya. Tanpa aturan itu, Codex meminta izin setiap kali worker mencatat kemajuan.
+
+Setelah itu sebutkan di chat koordinator, misalnya "perbaiki login di toko, pakai codex", atau:
+
+```bash
+nug start toko --item perbaiki-login --task "Perbaiki login" --agent codex
+```
+
+Supaya sebuah proyek selalu memakai Codex, isi `"agent": "codex"` pada proyek itu di `settings.json`.
+
+Codex berjalan di sandbox: folder `.git` dan jaringan terkunci, sehingga commit dan push selalu meminta izin Anda. Jika Anda memilih "don't ask again" di dialognya, Codex menyimpan izin itu untuk semua sesi berikutnya. Pemakaian konteks dan biaya belum tersedia untuk Codex.
+
 ## Folder kerja
 
 Worker bekerja langsung di folder proyek, pada branch yang sedang aktif. Satu folder hanya dipakai satu worker, jadi tugas berikutnya di proyek yang sama diteruskan ke worker itu.
@@ -132,7 +152,7 @@ Catatan tetap untuk koordinator ditulis di `~/.nug-harness/coordinator/notes.md`
 
 ## Model
 
-Bawaan koordinator dan worker adalah Gemini Helium (Medium). Lihat pilihannya dengan `nug models`.
+Bawaan koordinator dan worker adalah Gemini Helium (Medium). Codex memakai model dari pengaturan Codex Anda. Lihat pilihannya dengan `nug models` atau `nug models --agent codex`.
 
 Ganti bawaan:
 
@@ -166,9 +186,9 @@ Pergantian bawaan berlaku untuk sesi baru. Model worker yang sedang berjalan dig
 Buat folder `adapters/<nama>/` berisi:
 
 - `adapter.json`: perintah untuk memulai dan melanjutkan sesi, tingkat izin, dan model bawaan.
-- `adapter.py`: `prepare` menulis pengaturan izin satu sesi, `list_models` mengambil daftar model, dan `parse_statusline` membaca ID sesi serta pemakaian.
+- `adapter.py`: `prepare` menulis pengaturan izin satu sesi, `model_args` dan `list_models` mengurus model. Jika agent mendukung, `parse_statusline` membaca ID sesi serta pemakaian, dan `setup_file` memberi pengaturan sekali per komputer.
 
-Contohnya ada di [adapters/agy](adapters/agy). Inti di `nug_harness/` tidak perlu diubah.
+Contohnya ada di [adapters/agy](adapters/agy) dan [adapters/codex](adapters/codex). Inti di `nug_harness/` tidak perlu diubah.
 
 ## Tes
 

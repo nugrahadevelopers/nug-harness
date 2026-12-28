@@ -37,6 +37,10 @@ def prepare(context, mode: str) -> dict:
     return {"settings": settings, "guard_dir": guard_dir}
 
 
+def model_args(model: str) -> list:
+    return ["--model", model]
+
+
 def list_models() -> dict:
     """Lines look like: gemini-4-hydrogen-medium<TAB>Gemini Hydrogen (Medium)."""
     try:

@@ -7,6 +7,7 @@
 - Hanya `nug_harness/store.py` yang menentukan skema data, dan hanya `nug_harness/terminal.py` yang memanggil `hc` atau `herdr-app`.
 - Teks yang dikirim ke terminal wajib melewati `terminal.one_line` dan `terminal.send`, supaya tidak pernah diketik ke shell.
 - Worktree hanya boleh dihapus lewat `git.remove_if_saved`, tanpa `--force`. Jika ragu, pertahankan. Jangan pernah menghapus branch atau folder proyek pengguna. Jangan menjawab dialog izin agent.
+- Setiap adapter wajib menetapkan tingkat izin dan siapa yang menyetujui secara tertulis. Jangan mengandalkan bawaan agent: `agy` bisa memakai mode Auto dan Codex bisa memakai peninjau otomatis.
 - Perubahan pada `guard.py` atau pengaturan izin di adapter wajib disertai tes.
 - Jalankan `python3 -m unittest` sebelum menyatakan selesai. Untuk mencoba tanpa menyentuh data asli, isi `NUG_HOME` dengan folder sementara.
 - Panel (`herdr/mods/nug/`) hanya menampilkan dan memanggil `nug`; logika tetap di Python. Panel ditulis dengan GPUI, bukan HTML. Periksa dengan `herdr-app check herdr/mods/nug`.

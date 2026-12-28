@@ -1,10 +1,11 @@
 """Starting, messaging, stopping and resuming workers and the coordinator."""
+import os
 from datetime import datetime
 from pathlib import Path
 from string import Template
 
 from . import config, git, inbox, models, store, terminal
-from .adapters import Adapter, LaunchContext
+from .adapters import Adapter, LaunchContext, names_for
 from .errors import NugError
 
 # A start that never recorded its terminal is considered dead after this long.
@@ -97,6 +98,7 @@ def start(settings: dict, project_name: str, item_id: str | None, title: str | N
     # Not a command option: the coordinator must not raise a worker's permissions.
     mode = project.get("mode") or settings["worker_mode"]
     adapter = Adapter(agent)
+    adapter.require_role("worker")
     # Model names belong to one agent, so the project's choice only fits the project's agent.
     model = model or (project.get("model") if agent == project_agent else None)
     model = models.resolve(adapter, model) if model else models.default_for(settings, adapter, "worker")
@@ -117,7 +119,10 @@ def start(settings: dict, project_name: str, item_id: str | None, title: str | N
         if isolated:
             base, start_ref, notices = git.choose_start(repo, base)
             git.add_worktree(repo, cwd, branch, start_ref)
-        brief = _brief(settings, project_name, item_id, cwd, branch, task, isolated)
+        if not adapter.is_set_up():
+            notices.append(f"{agent} akan meminta izin setiap kali mencatat. Cukup sekali jalankan: "
+                           f"nug setup-agent {agent}")
+        brief = _brief(settings, project_name, item_id, cwd, branch, task, isolated, adapter)
         argv = adapter.argv("start", _worker_context(item_id, project), mode, model, task=brief)
         address = _launch(worker_id, item_id, cwd, argv)
     except Exception as error:
@@ -189,8 +194,11 @@ SHARED_FOLDER_RULE = (
 WORKTREE_RULE = "Ini worktree terpisah, jadi dependensi mungkin perlu dipasang dulu."
 
 
-def _brief(settings: dict, project: str, item_id: str, cwd: Path, branch, task: str | None, isolated: bool) -> str:
+def _brief(settings: dict, project: str, item_id: str, cwd: Path, branch, task: str | None, isolated: bool,
+           adapter: Adapter) -> str:
     place = WORKTREE_RULE if isolated else SHARED_FOLDER_RULE.format(user=settings["user_name"])
+    if adapter.spec.get("brief_note"):
+        place += f"\n- {adapter.spec['brief_note']}"
     return _template(
         "worker-brief.md", item=item_id, project=project, cwd=cwd, branch=branch or "(tanpa branch)",
         coordinator=settings["coordinator_name"], user=settings["user_name"], nug=config.NUG_BIN, place=place,
@@ -283,7 +291,7 @@ def resume(settings: dict, item_id: str, model: str | None) -> dict:
             argv = adapter.argv("resume", context, previous["mode"], model, session_id=previous["session_id"])
         else:
             brief = _brief(settings, item["project"], item_id, cwd, previous["branch"], item["origin"],
-                           _is_own_worktree(previous))
+                           _is_own_worktree(previous), adapter)
             notes = "\n".join(f"- {line}" for line in reversed(history)) or "- belum ada"
             argv = adapter.argv("start", context, previous["mode"], model,
                                 task=f"{brief}\n\nSesi sebelumnya terputus. Catatan terakhir:\n{notes}\n")
@@ -369,6 +377,8 @@ def progress(settings: dict, item_id: str, text: str, phase: str | None, next_st
         caller = current_worker(db)
         if caller and caller["item_id"] != item_id:
             raise NugError(f"Worker ini hanya boleh mencatat item '{caller['item_id']}'.")
+        if caller:
+            _learn_session(db, caller)
         item = store.get_item(db, item_id)
         if item["status"] not in store.OPEN_STATUSES:
             raise NugError(f"Item '{item_id}' sudah {item['status']}.")
@@ -391,6 +401,14 @@ def progress(settings: dict, item_id: str, text: str, phase: str | None, next_st
     if options:
         decision += " Pilihan: " + "; ".join(f"{number}) {option}" for number, option in enumerate(options, 1))
     return _notify_coordinator(settings, item_id, decision, report)
+
+
+def _learn_session(db, worker) -> None:
+    """Some agents tell their session id only to the commands they run."""
+    variable = Adapter(worker["agent"]).spec.get("session_env")
+    session_id = os.environ.get(variable) if variable else None
+    if session_id and session_id != worker["session_id"]:
+        store.update_worker(db, worker["id"], session_id=session_id)
 
 
 def _notify_coordinator(settings: dict, item_id: str, decision: str | None, report: str | None) -> str | None:
@@ -422,10 +440,12 @@ def start_coordinator(settings: dict, fresh: bool) -> dict:
     notes = folder / "notes.md"
     config.write_atomic(folder / "AGENTS.md", _template(
         "coordinator.md", coordinator=settings["coordinator_name"], user=settings["user_name"],
-        nug=config.NUG_BIN, notes_path=notes,
+        nug=config.NUG_BIN, notes_path=notes, default_agent=settings["default_agent"],
+        agents=", ".join(f"`{name}`" for name in names_for("worker")),
         notes=notes.read_text().strip() if notes.exists() else "(belum ada)"))
     agent, nug = settings["coordinator_agent"], config.NUG_BIN
     adapter = Adapter(agent)
+    adapter.require_role("coordinator")
     model = models.default_for(settings, adapter, "coordinator")
     allowed = ("list", "show", "projects", "models", "start", "send", "read", "resume",
                "inbox list", "inbox show", "inbox complete", "inbox close")

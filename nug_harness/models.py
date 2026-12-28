@@ -48,6 +48,10 @@ def _match(models: dict, wanted: str) -> list:
     if wanted in models:
         return [wanted]
     words = _words(wanted)
+    # "gpt 6 luna high" is all of gpt-6-luna-high but only part of gpt-5.6-luna-high.
+    exact = [name for name in models if words == _words(name)]
+    if len(exact) == 1:
+        return exact
     return [name for name, label in models.items() if words and words <= _words(f"{name} {label}")]
 
 

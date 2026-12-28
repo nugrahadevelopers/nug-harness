@@ -31,6 +31,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("action", choices=["start", "stop"])
     sub.add_argument("--new", action="store_true", help="mulai percakapan baru, bukan melanjutkan yang terakhir")
 
+    sub = add("setup-agent", run_setup_agent, "siapkan agent yang butuh pengaturan sekali per komputer")
+    sub.add_argument("agent")
     add("projects", run_projects, "daftar proyek").add_argument("--json", action="store_true")
     sub = add("project-add", run_project_add, "daftarkan proyek")
     sub.add_argument("name")
@@ -161,6 +163,20 @@ def run_setup(args) -> None:
         pass
     print(f"Siap. Pengaturan: {config.settings_path()}")
     print("Berikutnya: nug project-add <nama> <folder>, lalu nug coordinator start")
+
+
+def run_setup_agent(args) -> None:
+    adapter = workers.Adapter(args.agent)
+    needed = adapter.setup_file()
+    if needed is None:
+        print(f"{args.agent} tidak butuh pengaturan tambahan.")
+        return
+    path, text = needed
+    if adapter.is_set_up():
+        print(f"Sudah siap: {path}")
+        return
+    config.write_atomic(path, text)
+    print(f"Ditulis ke {path}:\n\n{text}\nHapus file itu untuk membatalkannya.")
 
 
 def run_coordinator(args) -> None:

@@ -69,6 +69,12 @@ class NugCase(unittest.TestCase):
         agy.write_text("#!/bin/sh\nprintf 'Fetching...\\nm-hydrogen-medium\\tHydrogen (Medium)\\n"
                        "m-neon-high\\tNeon (High)\\nm-neon-xhigh\\tNeon (XHigh)\\n'\n")
         agy.chmod(0o755)
+        codex = self.root / "bin" / "codex"
+        codex.write_text("#!/bin/sh\necho '" + json.dumps({"models": [
+            {"slug": slug, "display_name": slug, "visibility": "list",
+             "supported_reasoning_levels": [{"effort": "medium"}, {"effort": "high"}]}
+            for slug in ("gpt-6-luna", "gpt-5.6-luna")]}) + "'\n")
+        codex.chmod(0o755)
         self.home = self.root / "home"
         # Without herdr-app on PATH the tests never touch the real window.
         self.env = {"PATH": f"{self.root}/bin:{Path(sys.executable).parent}:/usr/bin:/bin", "HOME": str(self.root),

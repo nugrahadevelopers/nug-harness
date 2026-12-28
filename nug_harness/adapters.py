@@ -39,7 +39,8 @@ class Adapter:
         values.update(self._module.prepare(context, mode))
         expansions = {
             "mode": self.spec["modes"][mode],
-            "model": [part.replace("{model}", model) for part in self.spec["model"]] if model else [],
+            "model": self._module.model_args(model) if model else [],
+            "limits": self.spec.get("limits", []),
         }
         argv = []
         for part in self.spec[action]:
@@ -54,8 +55,28 @@ class Adapter:
     def list_models(self) -> dict:
         return self._module.list_models()
 
+    def require_role(self, role: str) -> None:
+        if role not in self.spec["roles"]:
+            raise NugError(f"Agent '{self.name}' belum bisa dipakai sebagai {role}.")
+
+    def setup_file(self) -> tuple[Path, str] | None:
+        """A file the agent needs once per machine, or None. Only the user installs it."""
+        return self._module.setup_file() if hasattr(self._module, "setup_file") else None
+
+    def is_set_up(self) -> bool:
+        needed = self.setup_file()
+        return needed is None or (needed[0].exists() and needed[0].read_text() == needed[1])
+
     def parse_statusline(self, payload: dict) -> dict:
+        if not hasattr(self._module, "parse_statusline"):
+            raise NugError(f"Agent '{self.name}' tidak melaporkan pemakaian.")
         return self._module.parse_statusline(payload)
+
+
+def names_for(role: str) -> list:
+    """Agents that can take this role."""
+    return [name for name in sorted(path.parent.name for path in ADAPTERS_DIR.glob("*/adapter.json"))
+            if role in Adapter(name).spec["roles"]]
 
 
 def _load_module(name: str, path: Path):

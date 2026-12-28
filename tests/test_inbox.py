@@ -109,8 +109,9 @@ class InboxTest(NugCase):
         db.commit()
         db.close()
         board = json.loads(self.nug("board"))
-        self.assertEqual((board["items"], [(item["id"], item["status"]) for item in board["closed"]]),
-                         ([], [("b", "dropped"), ("a", "done")]))
+        # Closed within the same second, so their order says nothing.
+        self.assertEqual((board["items"], {item["id"]: item["status"] for item in board["closed"]}),
+                         ([], {"a": "done", "b": "dropped"}))
         shown = json.loads(self.nug("show", "a", "--json"))
         self.assertEqual((shown["worker"], shown["last_worker"]["agent"]), (None, "agy"))
 
