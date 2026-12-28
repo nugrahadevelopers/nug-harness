@@ -13,10 +13,17 @@ async function call(args) {
   return result.stdout.trim();
 }
 
+export const readItem = async (id) => JSON.parse(await call(["show", id, "--json"]));
+
+export function openFolder(path) {
+  exec("open", [path]);
+}
+
 // Keeps view.board (or view.error) current for as long as the view exists.
 // Every view reads for itself: a shared promise would never settle once the copy
 // that started it is reloaded or closed, and the others would wait forever.
-export function follow(view, cx) {
+// afterwards: called with a fresh cx each time the board was read again.
+export function follow(view, cx, afterwards) {
   const refresh = async (cx) => {
     try {
       view.board = JSON.parse(await call(["board"]));
@@ -25,6 +32,7 @@ export function follow(view, cx) {
       view.error = String(error?.message ?? error);
     }
     cx.notify();
+    afterwards?.(cx);
   };
   view.refresh = (cx) => cx.spawn(refresh);
   view.refresh(cx);
@@ -49,5 +57,7 @@ export function openLink(url) {
 export const answerOption = (entry, number) => call(["inbox", "answer", entry.key, "--option", String(number)]);
 export const answerText = (entry, text) => call(["inbox", "answer", entry.key, `--text=${text}`]);
 export const closeEntry = (entry) => call(["inbox", "close", entry.key, "--note", "Ditutup dari panel"]);
+// action: "close" (done) or "drop" (cancelled)
+export const closeItem = (id, action) => call([action, id, "--note", "Ditutup dari panel"]);
 export const addNote = (text, { urgent, noteOnly }) =>
   call(["inbox", "add", ...(urgent ? ["--urgent"] : []), ...(noteOnly ? ["--note"] : []), "--", text]);

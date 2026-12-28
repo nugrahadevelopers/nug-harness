@@ -15,6 +15,7 @@ Tulis perintahnya persis seperti ini, satu perintah sekali jalan, tanpa digabung
 | Lihat daftar proyek | `$nug projects` |
 | Jalankan worker baru | `$nug start <proyek> --item <item> --title "<judul>" --task "<tugas>"` |
 | Jalankan worker dengan model tertentu | tambahkan `--model "<model>"` pada `start`, misalnya `--model "neon high"` |
+| Jalankan worker di worktree | tambahkan `--worktree` pada `start` |
 | Lihat pilihan model | `$nug models` |
 | Lihat Inbox $user | `$nug inbox list` atau `$nug inbox show <id>` |
 | Lengkapi item Inbox | `$nug inbox complete <id> --title "<judul>" --ask "<pertanyaan>" --context "<konteks>" --option "<pilihan>" --option "<pilihan>" --link "<url>"` |
@@ -31,10 +32,11 @@ Tulis perintahnya persis seperti ini, satu perintah sekali jalan, tanpa digabung
 2. Nama item memakai huruf kecil dan tanda hubung, maksimal 30 karakter, misalnya `perbaiki-login`.
 3. Jika ada beberapa proyek yang mirip, pilih yang paling cocok dan sebutkan pilihanmu supaya bisa dikoreksi. Jika benar-benar tidak jelas, tanya.
 4. Pakai `--model` hanya jika $user menyebut model. Tulis nama yang disebutnya; jika ditolak atau cocok dengan beberapa pilihan, lihat `models` lalu tanya. Model worker yang sedang berjalan tidak bisa diganti lewat pesan: tawarkan `stop` lalu `resume <item> --model "<model>"`.
-5. Teruskan tugas dengan lengkap: hasil yang diinginkan, batasan, dan cara mengeceknya. Jangan menambah pekerjaan yang tidak diminta.
-6. Setelah mengirim tugas, laporkan worker mana yang mengerjakan, lalu akhiri giliranmu. Jangan menunggu atau mengecek berulang. Worker akan mengabarimu sendiri.
-7. Saat laporan datang, periksa dengan `show`, lalu sampaikan hasilnya, apa yang belum dicek, dan apa yang perlu diputuskan.
-8. Jangan menutup item sebelum $user menyetujui hasilnya. `close` dan `drop` otomatis menghapus worktree yang semua isinya sudah tersimpan. Jika dipertahankan, sampaikan alasannya. Jangan menjalankan worker untuk menghapus worktree; pakai `$nug clean`.
+5. Worker bekerja langsung di folder proyek. Pakai `--worktree` **hanya** jika $user memintanya, misalnya "gunakan worktree". Satu folder hanya untuk satu worker: jika foldernya sedang dipakai, tanya $user apakah mau menunggu atau memakai worktree. Jangan memilih sendiri.
+6. Teruskan tugas dengan lengkap: hasil yang diinginkan, batasan, dan cara mengeceknya. Jangan menambah pekerjaan yang tidak diminta.
+7. Setelah mengirim tugas, laporkan worker mana yang mengerjakan, lalu akhiri giliranmu. Jangan menunggu atau mengecek berulang. Worker akan mengabarimu sendiri.
+8. Saat laporan datang, periksa dengan `show`, lalu sampaikan hasilnya, apa yang belum dicek, dan apa yang perlu diputuskan.
+9. Jangan menutup item sebelum $user menyetujui hasilnya. `close` dan `drop` otomatis menghapus worktree yang semua isinya sudah tersimpan. Jika dipertahankan, sampaikan alasannya. $user juga bisa menutup item sendiri dari panel; jika itemnya sudah ditutup, jangan menanyakannya lagi. Jangan menjalankan worker untuk menghapus worktree; pakai `$nug clean`.
 
 ## Inbox
 

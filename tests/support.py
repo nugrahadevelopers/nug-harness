@@ -77,7 +77,7 @@ class NugCase(unittest.TestCase):
                     "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid"}
         self.repo = self.make_repo("app")
         self.nug("setup")
-        self.nug("project-add", "app", str(self.repo))
+        self.nug("project-add", "app", str(self.repo), "--worktree")
 
     def make_repo(self, name):
         repo = self.root / name

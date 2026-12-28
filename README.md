@@ -16,7 +16,7 @@ flowchart LR
 ```
 
 - **Worker adalah sesi agent penuh** di tab terminalnya sendiri, bukan sub-agent. Anda bisa membuka tab-nya dan berbicara langsung.
-- **Folder proyek tidak tersentuh.** Setiap worker bekerja di git worktree terpisah.
+- **Bekerja langsung di folder proyek**, atau di git worktree terpisah jika Anda memintanya.
 - **Semua tercatat**, sehingga pekerjaan lama bisa dilacak dan sesi yang mati bisa dilanjutkan.
 - **Commit, push, PR, dan deploy selalu meminta izin** di tab worker.
 
@@ -74,12 +74,25 @@ Perintah ini menambah layout `nug` tanpa mengubah layout lain. Tampilkan dengan 
 |---|---|
 | Kiri | Koordinator, worker, dan tab lain; klik untuk membuka |
 | Kanan, Board | Hal yang menunggu Anda, semua pekerjaan, dan sisa kuota |
+| Kanan, rincian worker | Muncul saat tab worker dibuka: Ringkas, Detail, dan Riwayat. Tombol **Semua** kembali ke Board |
 | Tombol Inbox | Pertanyaan worker dan catatan Anda; klik satu pilihan untuk menjawab |
 | Tombol Catat | Menulis catatan cepat |
 
 Jawaban di Inbox dikirim ke koordinator, lalu diteruskan ke worker. Permintaan izin tetap dijawab di tab worker; tombol **Buka tab** membawa Anda ke sana.
 
+Pekerjaan bisa ditutup dengan dua cara. Lewat koordinator, ia merangkum laporan lalu meminta persetujuan Anda. Lewat tombol **Selesai** atau **Batalkan** di panel, `nug` menutupnya langsung setelah Anda konfirmasi, tanpa memakai token.
+
 Catatan yang diakhiri waktu akan ditunda, misalnya `balas Andi besok 9`, `cek server 2j`, `kirim laporan jumat`, atau `telepon bank nanti sore`.
+
+## Folder kerja
+
+Worker bekerja langsung di folder proyek, pada branch yang sedang aktif. Satu folder hanya dipakai satu worker, jadi tugas berikutnya di proyek yang sama diteruskan ke worker itu.
+
+Untuk mengerjakan beberapa hal sekaligus, atau supaya folder proyek tidak berubah, ketik di chat koordinator:
+
+> gunakan worktree
+
+Worker itu lalu bekerja di salinan terpisah dengan branch `feature/<item>`. Dependensi dan file yang diabaikan git, seperti `.env`, tidak ikut tersalin.
 
 ## Perintah
 
@@ -87,7 +100,7 @@ Catatan yang diakhiri waktu akan ditunda, misalnya `balas Andi besok 9`, `cek se
 |---|---|
 | `nug list` | Semua pekerjaan terbuka; tambah `--all` untuk yang sudah ditutup |
 | `nug show <item>` | Rincian, kondisi git, dan riwayat |
-| `nug start <proyek> --item <nama> --task "<tugas>"` | Jalankan worker tanpa lewat koordinator |
+| `nug start <proyek> --item <nama> --task "<tugas>"` | Jalankan worker tanpa lewat koordinator; tambah `--worktree` untuk salinan terpisah |
 | `nug send <item> "<pesan>"` | Kirim pesan ke worker |
 | `nug read <item>` | Lihat layar worker |
 | `nug stop <item>`, `nug resume <item>` | Hentikan atau lanjutkan sesi |
@@ -97,7 +110,7 @@ Catatan yang diakhiri waktu akan ditunda, misalnya `balas Andi besok 9`, `cek se
 | `nug inbox answer <id> --option 1` atau `--text "<jawaban>"` | Jawab lewat terminal |
 | `nug coordinator start --new` | Koordinator dengan percakapan baru |
 
-Menutup item juga menghapus worktree-nya jika semua isinya sudah tersimpan: tidak ada file yang belum di-commit, semua commit sudah ada di branch dasar atau sudah di-push, dan file yang diabaikan git hanya berupa dependensi atau cache. Selain itu, worktree dipertahankan dan alasannya ditampilkan. Branch tidak pernah dihapus.
+Jika worker memakai worktree, menutup item juga menghapus worktree-nya jika semua isinya sudah tersimpan: tidak ada file yang belum di-commit, semua commit sudah ada di branch dasar atau sudah di-push, dan file yang diabaikan git hanya berupa dependensi atau cache. Selain itu, worktree dipertahankan dan alasannya ditampilkan. Branch tidak pernah dihapus.
 
 Setelah pekerjaan yang tersisa disimpan, jalankan `nug clean` untuk mencoba lagi.
 
@@ -112,7 +125,7 @@ Setelah pekerjaan yang tersisa disimpan, jalankan `nug clean` untuk mencoba lagi
 | `worker_mode` | `edit` | `ask`, `edit`, atau `auto` |
 | `agents.agy.coordinator_model`, `agents.agy.worker_model` | Helium (Medium) | Model bawaan; ganti dengan `nug set-model` |
 
-Pengaturan per proyek: `path`, `agent`, `model`, `mode`, `base` (branch dasar), `worktree` (`false` untuk bekerja langsung di folder proyek), dan `allow_commands` (perintah yang tidak perlu ditanya, misalnya `["npm test"]`).
+Pengaturan per proyek: `path`, `agent`, `model`, `mode`, `base` (branch dasar), `worktree` (`true` untuk selalu memakai worktree di proyek itu), dan `allow_commands` (perintah yang tidak perlu ditanya, misalnya `["npm test"]`).
 
 Catatan tetap untuk koordinator ditulis di `~/.nug-harness/coordinator/notes.md` dan dibaca saat koordinator dimulai dengan `--new`.
 

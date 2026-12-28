@@ -88,7 +88,7 @@ def _is_dead(worker, live: dict) -> bool:
 # ---------- starting ----------
 
 def start(settings: dict, project_name: str, item_id: str | None, title: str | None, task: str | None,
-          agent: str | None, model: str | None, kind: str) -> dict:
+          agent: str | None, model: str | None, kind: str, worktree: bool | None = None) -> dict:
     project = config.get_project(settings, project_name)
     item_id = config.check_id(item_id or project_name, "Nama item")
     task = task.strip() if task else None
@@ -101,7 +101,7 @@ def start(settings: dict, project_name: str, item_id: str | None, title: str | N
     model = model or (project.get("model") if agent == project_agent else None)
     model = models.resolve(adapter, model) if model else models.default_for(settings, adapter, "worker")
     repo = git.repo_root(Path(project["path"]).expanduser())
-    isolated = project.get("worktree", True)
+    isolated = project.get("worktree", False) if worktree is None else worktree
     cwd = config.home() / "worktrees" / project_name / item_id if isolated else repo
     branch = f"feature/{item_id}" if isolated else git.current_branch(repo)
 
@@ -117,7 +117,7 @@ def start(settings: dict, project_name: str, item_id: str | None, title: str | N
         if isolated:
             base, start_ref, notices = git.choose_start(repo, base)
             git.add_worktree(repo, cwd, branch, start_ref)
-        brief = _brief(settings, project_name, item_id, cwd, branch, task)
+        brief = _brief(settings, project_name, item_id, cwd, branch, task, isolated)
         argv = adapter.argv("start", _worker_context(item_id, project), mode, model, task=brief)
         address = _launch(worker_id, item_id, cwd, argv)
     except Exception as error:
@@ -134,7 +134,7 @@ def start(settings: dict, project_name: str, item_id: str | None, title: str | N
         else:
             store.update_item(db, item_id, brief=brief)
     return {"item": item_id, "worker": worker_name(item_id), "agent": agent, "model": model, "terminal": address,
-            "cwd": str(cwd), "branch": branch, "notices": notices}
+            "cwd": str(cwd), "branch": branch, "worktree": isolated, "notices": notices}
 
 
 def _check_can_start(db, settings: dict, project_name: str, item_id: str, cwd: Path) -> None:
@@ -156,7 +156,8 @@ def _check_capacity(db, settings: dict, cwd: Path) -> None:
         raise NugError(f"Batas {settings['max_workers']} worker sudah tercapai. Hentikan salah satu: nug stop <item>")
     same_folder = next((worker for worker in running if worker["cwd"] == str(cwd)), None)
     if same_folder:
-        raise NugError(f"Folder {cwd} sedang dipakai worker '{same_folder['item_id']}'.")
+        raise NugError(f"Folder {cwd} sedang dipakai worker '{same_folder['item_id']}'. Tunggu sampai selesai, "
+                       "atau minta persetujuan pengguna untuk memakai --worktree.")
 
 
 def _reserve(db, item_id: str, agent: str, mode: str, model: str | None, repo: Path, branch, cwd: Path) -> int:
@@ -182,10 +183,17 @@ def _record_failure(worker_id: int, item_id: str, error: Exception) -> None:
         store.add_event(db, item_id, "failed", terminal.one_line(str(error)))
 
 
-def _brief(settings: dict, project: str, item_id: str, cwd: Path, branch, task: str | None) -> str:
+SHARED_FOLDER_RULE = (
+    "Ini folder proyek asli milik {user}, bukan salinan. Perubahan yang sudah ada sebelum kamu mulai adalah milik "
+    "{user}: catat dengan git status di awal, jangan diubah, dibuang, atau ikut di-commit.")
+WORKTREE_RULE = "Ini worktree terpisah, jadi dependensi mungkin perlu dipasang dulu."
+
+
+def _brief(settings: dict, project: str, item_id: str, cwd: Path, branch, task: str | None, isolated: bool) -> str:
+    place = WORKTREE_RULE if isolated else SHARED_FOLDER_RULE.format(user=settings["user_name"])
     return _template(
         "worker-brief.md", item=item_id, project=project, cwd=cwd, branch=branch or "(tanpa branch)",
-        coordinator=settings["coordinator_name"], user=settings["user_name"], nug=config.NUG_BIN,
+        coordinator=settings["coordinator_name"], user=settings["user_name"], nug=config.NUG_BIN, place=place,
         task=task or "Belum ada tugas. Baca aturan repo dan lihat kondisinya, lalu catat progress bahwa kamu "
                      "siap. Jangan mengubah apa pun sampai ada tugas.",
     )
@@ -274,7 +282,8 @@ def resume(settings: dict, item_id: str, model: str | None) -> dict:
         if previous["session_id"]:
             argv = adapter.argv("resume", context, previous["mode"], model, session_id=previous["session_id"])
         else:
-            brief = _brief(settings, item["project"], item_id, cwd, previous["branch"], item["origin"])
+            brief = _brief(settings, item["project"], item_id, cwd, previous["branch"], item["origin"],
+                           _is_own_worktree(previous))
             notes = "\n".join(f"- {line}" for line in reversed(history)) or "- belum ada"
             argv = adapter.argv("start", context, previous["mode"], model,
                                 task=f"{brief}\n\nSesi sebelumnya terputus. Catatan terakhir:\n{notes}\n")
@@ -317,15 +326,18 @@ def clean() -> list:
 
 
 def _is_own_worktree(worker) -> bool:
-    """Only folders nug created; a project without worktrees runs in the user's own folder."""
+    """Only folders nug created; workers normally run in the user's own folder."""
     return (config.home() / "worktrees").resolve() in Path(worker["cwd"]).resolve().parents
 
 
 def _tidy(worker) -> dict:
     """Remove the worktree when it is safe. The branch always stays."""
     path = Path(worker["cwd"])
-    result = {"item": worker["item_id"], "cwd": worker["cwd"], "removed": False, "kept_because": None}
-    if not path.exists() or not _is_own_worktree(worker):
+    result = {"item": worker["item_id"], "cwd": worker["cwd"], "removed": False, "kept_because": None, "git": None}
+    if not path.exists():
+        return result
+    if not _is_own_worktree(worker):
+        result["git"] = git.summary(path)
         return result
     with store.connect() as db:
         if db.execute("SELECT 1 FROM workers WHERE cwd = ? AND ended_at IS NULL", (worker["cwd"],)).fetchone():

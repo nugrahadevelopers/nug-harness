@@ -1,7 +1,7 @@
 // Shared pieces, so every view speaks and looks the same.
 import { div } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { openOverlay, run, theme } from "herdr";
+import { agents, openOverlay, run, theme } from "herdr";
 
 export const openInbox = (selected) =>
   openOverlay({ mod: "nug", props: { view: "inbox", selected }, kind: "dialog", width: 960, height: 640 });
@@ -22,6 +22,14 @@ export function sessionLabel(state) {
   const [text, color] = SESSION[state] ?? ["Tidak melapor", "unknown"];
   return { text, color: theme()[color] ?? theme().muted };
 }
+
+// What Herdr sees now, else what the last read said.
+export function itemState(item) {
+  return agents().find(agent => agent.address === item.worker?.terminal)?.status ?? item.session?.state ?? null;
+}
+
+const PHASE = { build: "Mengerjakan", ship: "Merilis" };
+export const phaseLabel = (item) => item.status === "queued" ? "Antre" : PHASE[item.phase];
 
 export function dot(color) {
   return div().size(8).flex_none().rounded(4).bg(color);
@@ -44,6 +52,13 @@ export function ago(iso) {
   if (minutes < 60) return `${minutes} menit lalu`;
   if (minutes < 60 * 24) return `${Math.floor(minutes / 60)} jam lalu`;
   return `${Math.floor(minutes / 1440)} hari lalu`;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+
+// "28 Des 21.30", read from the text itself: it was written in local time.
+export function when(iso) {
+  return `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(11, 16).replace(":", ".")}`;
 }
 
 export function until(iso) {

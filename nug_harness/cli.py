@@ -33,7 +33,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("path")
     sub.add_argument("--agent")
     sub.add_argument("--base", help="branch dasar worker; bawaan: branch utama origin")
-    sub.add_argument("--no-worktree", action="store_true", help="kerjakan langsung di folder proyek")
+    sub.add_argument("--worktree", action="store_true", help="selalu pakai worktree terpisah untuk proyek ini")
 
     sub = add("models", run_models, "daftar model dan model bawaan")
     sub.add_argument("--agent")
@@ -56,6 +56,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--task", help="tanpa ini, worker siaga")
     sub.add_argument("--agent")
     sub.add_argument("--model", help="ID model atau beberapa kata, misalnya 'neon high'")
+    sub.add_argument("--worktree", action=argparse.BooleanOptionalAction, default=None,
+                     help="kerjakan di worktree terpisah; bawaan: langsung di folder proyek")
     sub.add_argument("--kind", default="code", choices=["code", "review", "content", "task", "other"])
     sub = add("send", run_send, "kirim pesan ke worker")
     sub.add_argument("item")
@@ -175,7 +177,7 @@ def run_projects(args) -> None:
     elif not projects:
         print("Belum ada proyek. Tambahkan: nug project-add <nama> <folder>")
     for name, project in ({} if args.json else projects).items():
-        place = "worktree terpisah" if project.get("worktree", True) else "langsung di folder proyek"
+        place = "worktree terpisah" if project.get("worktree", False) else "langsung di folder proyek"
         print(f"{name}: {project['path']} | {project.get('agent') or 'agent utama'} | {place}")
 
 
@@ -188,8 +190,8 @@ def run_project_add(args) -> None:
         workers.Adapter(args.agent)
     project = {"path": str(git.repo_root(Path(args.path).expanduser().resolve()))}
     project.update({key: value for key, value in (("agent", args.agent), ("base", args.base)) if value})
-    if args.no_worktree:
-        project["worktree"] = False
+    if args.worktree:
+        project["worktree"] = True
     settings["projects"] = {**settings["projects"], args.name: project}
     config.save_settings(settings)
     print(f"Proyek '{args.name}' ditambahkan: {project['path']}")
@@ -288,12 +290,15 @@ def run_show(args) -> None:
         view["events"] = [dict(row) for row in db.execute(
             "SELECT type, detail, created_at FROM events WHERE item_id = ? ORDER BY id", (args.item,))]
     if args.json:
-        print(json.dumps({**view, "brief": item["brief"], "warning": warning}, indent=2, ensure_ascii=False))
+        saved = git.summary(Path(last["cwd"])) if last else None
+        print(json.dumps({**view, "brief": item["brief"], "git": saved, "warning": warning}, indent=2,
+                         ensure_ascii=False))
         return
     print("\n".join(_format_item(view)))
     print(f"  Proyek: {view['project']}")
     if last:
-        print(f"  Folder: {last['cwd']}\n  Branch: {last['branch']} (dari {last['base_branch']})")
+        origin = f" (dari {last['base_branch']})" if last["base_branch"] else ""
+        print(f"  Folder: {last['cwd']}\n  Branch: {last['branch']}{origin}")
         print(f"  Git: {git.summary(Path(last['cwd']))}")
     recent = view["usage"]
     context = f"{recent['context_percent']:.1f}%" if recent and recent["context_percent"] is not None else "tidak tersedia"
@@ -407,12 +412,13 @@ def run_inbox_close(args) -> None:
 
 def run_start(args) -> None:
     result = workers.start(config.load_settings(), args.project, args.item, args.title, args.task, args.agent, args.model,
-                           args.kind)
+                           args.kind, args.worktree)
     print(f"Worker {result['worker']} berjalan dengan {result['agent']} ({result['model'] or 'model bawaan'}) di terminal {result['terminal']}.")
-    print(f"Folder: {result['cwd']}\nBranch: {result['branch']}")
+    place = "worktree terpisah" if result["worktree"] else "folder proyek"
+    print(f"Folder: {result['cwd']} ({place})\nBranch: {result['branch']}")
     for notice in result["notices"]:
         print(f"Catatan: {notice}.")
-    print("Folder baru biasanya perlu dipercaya dulu. Jawab pertanyaannya di tab worker.")
+    print("Jika agent bertanya apakah folder ini dipercaya, jawab di tab worker.")
 
 
 def run_send(args) -> None:
@@ -448,6 +454,8 @@ def _print_tidied(result: dict) -> None:
         print(f"Worktree '{result['item']}' dihapus karena semua isinya sudah tersimpan. Branch-nya tetap ada.")
     elif result["kept_because"]:
         print(f"Worktree dipertahankan: {result['cwd']}\nAlasan: {result['kept_because']}.")
+    elif result["git"]:
+        print(f"Hasilnya ada di folder proyek: {result['cwd']} ({result['git']}).")
 
 
 def run_clean(args) -> None:

@@ -11,5 +11,6 @@
 - Jalankan `python3 -m unittest` sebelum menyatakan selesai. Untuk mencoba tanpa menyentuh data asli, isi `NUG_HOME` dengan folder sementara.
 - Panel (`herdr/mods/nug/`) hanya menampilkan dan memanggil `nug`; logika tetap di Python. Panel ditulis dengan GPUI, bukan HTML. Periksa dengan `herdr-app check herdr/mods/nug`.
 - Jangan berbagi promise antarsalinan panel: jika salinan pembuatnya dimuat ulang, yang lain menunggu selamanya.
+- Jangan memulai tugas panel dari `render`; tugasnya tidak pernah berjalan. Pakai timer atau penangan klik.
 - Untuk menguji dengan terminal terpisah dari milik pengguna, isi juga `HC_SESSION`.
 - Jangan commit atau push tanpa persetujuan pengguna.

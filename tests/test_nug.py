@@ -27,6 +27,17 @@ class NugTest(NugCase):
         item = self.item("fix-login")
         self.assertEqual((item["status"], item["worker"]["terminal"]), ("working", "t1"))
 
+    def test_show_gives_the_panel_everything_about_one_worker(self):
+        self.nug("start", "app", "--item", "a", "--task", "Perbaiki login")
+        self.nug("progress", "a", "mulai", "--report", "beres")
+        (self.home / "worktrees/app/a/baru.txt").write_text("x")
+        item = self.item("a")
+        self.assertEqual((item["origin"], item["last_report"], item["git"]),
+                         ("Perbaiki login", "beres", "1 file belum di-commit"))
+        self.assertIn("TEMPAT KERJA", item["brief"])
+        self.assertEqual(item["worker"]["base_branch"], "main")
+        self.assertIn("report", [event["type"] for event in item["events"]])
+
     def test_standby_worker_waits_in_queue(self):
         self.nug("start", "app")
         self.assertEqual(self.item("app")["status"], "queued")
@@ -50,11 +61,23 @@ class NugTest(NugCase):
         self.assertIn("tidak terdaftar", self.nug("start", "lain", fails=True))
         self.assertIn("belum didukung", self.nug("start", "app", "--item", "f", "--agent", "../agy", fails=True))
 
-    def test_project_without_worktree_allows_one_worker(self):
-        self.nug("project-add", "langsung", str(self.repo), "--no-worktree")
-        self.nug("start", "langsung", "--item", "a", "--task", "x")
+    def test_worker_runs_in_the_project_folder_unless_asked(self):
+        self.nug("project-add", "langsung", str(self.repo))
+        self.assertIn("folder proyek", self.nug("start", "langsung", "--item", "a", "--task", "x"))
+        item = self.item("a")
+        self.assertEqual((item["worker"]["cwd"], item["worker"]["branch"]), (str(self.repo), "main"))
+        self.assertIn("folder proyek asli", item["brief"])
+        self.assertIn("--worktree", self.nug("start", "langsung", "--item", "b", "--task", "x", fails=True))
+        self.assertIn("worktree terpisah", self.nug("start", "langsung", "--item", "c", "--task", "x", "--worktree"))
+        self.assertEqual(self.item("c")["worker"]["cwd"], str(self.home / "worktrees/langsung/c"))
+        self.assertIn("worktree terpisah", self.item("c")["brief"])
+
+    def test_one_start_can_skip_the_projects_worktree(self):
+        self.nug("start", "app", "--item", "a", "--task", "x", "--no-worktree")
         self.assertEqual(self.item("a")["worker"]["cwd"], str(self.repo))
-        self.assertIn("sedang dipakai", self.nug("start", "langsung", "--item", "b", "--task", "x", fails=True))
+        self.nug("stop", "a")
+        self.nug("resume", "a")
+        self.assertEqual(self.item("a")["worker"]["cwd"], str(self.repo))
 
     def test_worktree_starts_from_newest_code(self):
         remote, other = self.root / "remote.git", self.root / "other"
@@ -64,7 +87,7 @@ class NugTest(NugCase):
         self.git(self.root, "clone", "-q", str(remote), str(clone))
         newest = self.commit(other, "baru di origin")
         self.git(other, "push", "-q", "origin", "main")
-        self.nug("project-add", "klon", str(clone))
+        self.nug("project-add", "klon", str(clone), "--worktree")
         self.nug("start", "klon", "--item", "a", "--task", "x")
         self.assertEqual(self.git(self.home / "worktrees/klon/a", "rev-parse", "HEAD"), newest)
         self.git(clone, "merge", "-q", "--ff-only", "origin/main")
@@ -209,9 +232,13 @@ class NugTest(NugCase):
         self.assertIn("dihapus karena", self.nug("clean"))
 
     def test_close_never_touches_the_project_folder(self):
-        self.nug("project-add", "langsung", str(self.repo), "--no-worktree")
+        self.nug("project-add", "langsung", str(self.repo))
         self.nug("start", "langsung", "--item", "a", "--task", "x")
-        self.assertNotIn("dihapus", self.nug("close", "a"))
+        (self.repo / "baru.txt").write_text("x")
+        output = self.nug("close", "a")
+        self.assertNotIn("dihapus", output)
+        self.assertIn("1 file belum di-commit", output)
+        self.assertTrue((self.repo / "baru.txt").exists())
         self.assertIn("Tidak ada worktree sisa", self.nug("clean"))
         self.assertTrue((self.repo / ".git").exists())
 

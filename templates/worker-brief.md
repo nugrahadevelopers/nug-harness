@@ -6,6 +6,7 @@ $task
 TEMPAT KERJA
 - Folder: $cwd
 - Branch: $branch
+- $place
 - Bekerja hanya di folder ini. Jangan pindah branch dan jangan mengubah folder proyek lain.
 
 SEBELUM MULAI
