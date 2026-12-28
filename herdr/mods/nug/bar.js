@@ -2,24 +2,53 @@ import { div } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { focused, run, setBadge, spaces, theme } from "herdr";
 import { follow } from "./data.js";
-import { button, openCapture, openInbox, openKanban } from "./ui.js";
+import { turns } from "./turns.js";
+import { agentIcon, icon, iconButton, liveAgent, openInbox, openKanban, sessionLabel, text } from "./ui.js";
 
 export class Bar {
   constructor(cx) {
     follow(this, cx);
   }
 
+  // What the tab in front is: the coordinator, a worker, or any other tab.
+  subject() {
+    const terminal = focused()?.terminal;
+    const { coordinator, items } = this.board ?? { items: [] };
+    if (terminal && coordinator?.terminal === terminal) {
+      const state = liveAgent(terminal)?.status ?? coordinator.session?.state;
+      return { title: coordinator.name, note: sessionLabel(state).kind === "idle" ? "Siap menerima tugas" : sessionLabel(state).text,
+        agent: coordinator.agent };
+    }
+    const item = items.find(one => one.worker?.terminal === terminal);
+    if (terminal && item) {
+      return { title: item.title, note: [item.project, item.worker.branch].filter(Boolean).join(", "), agent: item.worker.agent };
+    }
+    const space = spaces().find(s => s.id === focused()?.space) ?? spaces().find(s => s.active);
+    return { title: space?.tabs.find(tab => tab.active)?.name ?? "Belum ada tab" };
+  }
+
+  link(id, name, label, action) {
+    const t = theme();
+    return h_flex().id(id).h(32).pl(8).pr(12).gap(8).flex_none().items_center().rounded(8).cursor_pointer()
+      .hover(s => s.bg(t.hover)).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(action)
+      .child(icon(name)).child(text(label));
+  }
+
   render() {
     const t = theme();
-    const space = spaces().find(s => s.id === focused()?.space) ?? spaces().find(s => s.active);
-    const tab = space?.tabs.find(one => one.active);
-    const waiting = (this.board?.inbox ?? []).filter(entry => entry.state === "open").length;
+    const { title, note, agent } = this.subject();
+    const waiting = turns(this.board).length;
     setBadge(waiting ? String(waiting) : null);
-    return h_flex().size_full().px(14).gap(8).items_center().text_size(13).text_color(t.foreground)
-      .child(div().flex_1().min_w(0).truncate().font_medium().child(tab?.name ?? "Belum ada tab"))
-      .child(button("nug-capture", "Catat", {}, openCapture))
-      .child(button("nug-inbox", waiting ? `Inbox ${waiting}` : "Inbox", { primary: waiting > 0 }, () => openInbox()))
-      .child(button("nug-kanban", "Kanban", {}, openKanban))
-      .child(button("nug-toggle-board", "Board", {}, () => run("layout.toggle", { id: "nug-board" })));
+    return h_flex().size_full().pl(20).pr(12).gap(8).items_center().border_b_1().border_color(t.border)
+      .when(Boolean(agent), el => el.child(agentIcon(agent, 16, "foreground")))
+      .child(text(title, "head").flex_none().max_w("50%").truncate())
+      .child(text(note ?? "", "small", "dim").flex_1().min_w(0).truncate())
+      .child(waiting
+        ? h_flex().id("nug-turns").h(32).pl(8).pr(12).gap(8).flex_none().items_center().rounded(8).bg(t.accent).cursor_pointer()
+          .hover(s => s.opacity(0.9)).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(() => openInbox())
+          .child(icon("inbox", 16, "accent_foreground")).child(text(`${waiting} giliran Anda`, "small", "accent_foreground").font_bold())
+        : this.link("nug-turns", "inbox", "Giliran Anda", () => openInbox()))
+      .child(this.link("nug-kanban", "kanban", "Kanban", openKanban))
+      .child(iconButton("nug-toggle-board", "panel", "Tampilkan atau sembunyikan panel", () => run("layout.toggle", { id: "nug-board" })));
   }
 }

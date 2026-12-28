@@ -143,6 +143,21 @@ class NugTest(NugCase):
         self.assertIn("belum sampai", self.nug("progress", "a", "beres", "--report", "semua tes lolos"))
         self.assertEqual(self.item("a")["last_report"], "semua tes lolos")
 
+    def test_report_waits_for_the_user_until_something_follows(self):
+        def reported():
+            return json.loads(self.nug("board"))["items"][0]["reported_at"]
+        self.nug("start", "app", "--item", "a", "--task", "x")
+        self.assertIsNone(reported())
+        self.nug("progress", "a", "beres", "--report", "semua tes lolos")
+        self.assertIsNotNone(reported())
+        self.nug("send", "a", "lanjutkan ke halaman berikutnya")
+        self.assertIsNone(reported())
+        self.nug("progress", "a", "ragu", "--report", "separuh", "--decision", "Lanjut?")
+        self.assertIsNone(reported())  # the question comes first
+        self.nug("close", "a")
+        closed = json.loads(self.nug("board"))["closed"][0]
+        self.assertEqual((closed["id"], closed["agent"]), ("a", "agy"))
+
     def test_blocked_worker_keeps_its_question(self):
         self.nug("start", "app", "--item", "a", "--task", "x")
         self.nug("progress", "a", "mentok", "--decision", "A atau B?")

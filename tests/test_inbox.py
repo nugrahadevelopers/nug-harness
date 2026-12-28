@@ -129,7 +129,11 @@ class PanelTest(NugCase):
         self.assertIn("Buka aplikasi", self.nug("panel", "install", fails=True, HERDR_APP_HOME=str(app)))
         (app / "layouts").mkdir(parents=True)
         self.nug("panel", "install", HERDR_APP_HOME=str(app))
-        self.assertIn(str(self.home), (app / "mods/nug/config.js").read_text())
+        settings = (app / "mods/nug/config.js").read_text()
+        self.assertIn(str(self.home), settings)
+        self.assertIn('AGENT_ICONS = ["agy", "codex"]', settings)
+        for icon in ("agent-codex.svg", "inbox.svg", "LICENSE-Lucide.txt"):
+            self.assertTrue((app / "mods/nug/icons" / icon).exists(), icon)
         (app / "layouts/nug.json").write_text("{}")
         self.assertIn("nug.json.old", self.nug("panel", "install", HERDR_APP_HOME=str(app)))
         (app / "mods/nug/mod.json").write_text('{"title": "lain"}')

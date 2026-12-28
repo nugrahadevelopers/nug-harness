@@ -1,5 +1,6 @@
-// The right side: the board, or one worker's details while its tab is in front.
+// The right side: what waits for the person, or one worker's details while its tab is in front.
 import { checking, focused } from "herdr";
+import { Answers } from "./answer.js";
 import { Board } from "./board.js";
 import { CloseControl } from "./close.js";
 import { follow } from "./data.js";
@@ -14,6 +15,8 @@ const TAB_CHECK = 200;
 export class Side {
   constructor(cx) {
     this.boardFor = null; // the terminal for which the person asked to see the board instead
+    this.copied = null; // the example just copied
+    this.answers = new Answers(this);
     this.closing = new CloseControl(this);
     this.boardView = new Board(this);
     this.workerView = new WorkerDetail(this, () =>
@@ -45,6 +48,12 @@ export class Side {
     this.boardFor = null;
     openTerminal(terminal);
     cx.notify();
+  }
+
+  flash(index, cx) {
+    this.copied = index;
+    cx.notify();
+    cx.timer.after(1500, (cx) => { this.copied = null; cx.notify(); });
   }
 
   render() {

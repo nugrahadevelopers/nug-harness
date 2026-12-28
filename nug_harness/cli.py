@@ -265,6 +265,7 @@ def _item_view(db, item, live: dict | None) -> dict:
     view = {key: item[key] for key in item.keys() if key != "brief"}
     view["worker"] = {key: worker[key] for key in worker.keys()} if worker else None
     view["session"] = terminal.describe(live.get(worker["terminal"])) if worker and live is not None else None
+    view["reported_at"] = store.unread_report_time(db, item["id"]) if item["status"] in store.OPEN_STATUSES else None
     view["usage"] = {key: recent[key] for key in ("cost_usd", "context_percent", "captured_at")} if recent else None
     return view
 
@@ -342,13 +343,15 @@ def run_board(args) -> None:
         rows = db.execute("SELECT * FROM items WHERE status IN (?, ?, ?) ORDER BY updated_at DESC",
                           store.OPEN_STATUSES).fetchall()
         since = (datetime.now().astimezone() - timedelta(days=CLOSED_DAYS)).isoformat(timespec="seconds")
-        closed = db.execute("SELECT id, project, title, status, phase, last_report, updated_at FROM items"
+        closed = db.execute("SELECT id, project, title, status, phase, last_report, updated_at,"
+                            " (SELECT agent FROM workers WHERE item_id = items.id ORDER BY id DESC LIMIT 1) AS agent FROM items"
                             " WHERE status IN ('done', 'dropped') AND updated_at >= ? ORDER BY updated_at DESC LIMIT ?",
                             (since, CLOSED_LIMIT)).fetchall()
         quota = db.execute("SELECT agent, quota, captured_at FROM usage_snapshots WHERE quota IS NOT NULL"
                            " AND id IN (SELECT MAX(id) FROM usage_snapshots WHERE quota IS NOT NULL GROUP BY agent)")
         board = {
             "coordinator": {"name": settings["coordinator_name"], "terminal": entry["address"],
+                            "agent": settings["coordinator_agent"],
                             "session": terminal.describe(entry)} if entry else None,
             "coordinator_name": settings["coordinator_name"],
             "items": [_item_view(db, row, live) for row in rows],

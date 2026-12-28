@@ -72,16 +72,21 @@ Perintah ini menambah layout `nug` tanpa mengubah layout lain. Tampilkan dengan 
 
 | Bagian | Isi |
 |---|---|
-| Kiri | Koordinator, worker, dan tab lain; klik untuk membuka |
-| Kanan, Board | Hal yang menunggu Anda, semua pekerjaan, dan sisa kuota |
-| Kanan, rincian worker | Muncul saat tab worker dibuka: Ringkas, Detail, dan Riwayat. Tombol **Semua** kembali ke Board |
+| Kiri | Koordinator dan worker, dikelompokkan menurut giliran siapa; tab lain; sisa kuota di bawah, klik untuk rinciannya |
+| Kanan, Giliran Anda | Semua yang menunggu Anda; pilihan jawaban bisa langsung diklik |
+| Kanan, rincian worker | Muncul saat tab worker dibuka: Ringkas, Detail, dan Riwayat. Tombol **Semua** kembali ke Giliran Anda |
+| Tombol Giliran Anda | Daftar yang sama dalam jendela besar, dengan konteks, tautan, dan kolom jawaban sendiri |
 | Tombol Kanban | Semua pekerjaan dalam empat kolom, termasuk yang ditutup dalam 7 hari terakhir; klik kartu untuk rinciannya |
-| Tombol Inbox | Pertanyaan worker dan catatan Anda; klik satu pilihan untuk menjawab |
-| Tombol Catat | Menulis catatan cepat |
+| Catat sesuatu | Menulis catatan cepat dan memilih kapan muncul |
 
-Jawaban di Inbox dikirim ke koordinator, lalu diteruskan ke worker. Permintaan izin tetap dijawab di tab worker; tombol **Buka tab** membawa Anda ke sana.
+Warna kuning hanya berarti giliran Anda. Yang masuk ke Giliran Anda:
 
-Pekerjaan bisa ditutup dengan dua cara. Lewat koordinator, ia merangkum laporan lalu meminta persetujuan Anda. Lewat tombol **Selesai** atau **Batalkan** di panel, `nug` menutupnya langsung setelah Anda konfirmasi, tanpa memakai token.
+- **Pertanyaan worker.** Jawabannya dikirim ke koordinator, lalu diteruskan ke worker.
+- **Permintaan izin.** Tetap dijawab di tab worker; **Buka tab untuk menjawab** membawa Anda ke sana.
+- **Laporan selesai.** Hilang setelah pekerjaannya ditutup atau worker diberi pesan baru.
+- **Catatan Anda**, setelah waktunya tiba.
+
+Pekerjaan bisa ditutup dengan dua cara. Lewat koordinator, ia merangkum laporan lalu meminta persetujuan Anda. Lewat tombol **Tutup pekerjaan** atau **Batalkan** di panel, `nug` menutupnya langsung setelah Anda konfirmasi, tanpa memakai token.
 
 Catatan yang diakhiri waktu akan ditunda, misalnya `balas Andi besok 9`, `cek server 2j`, `kirim laporan jumat`, atau `telepon bank nanti sore`.
 
@@ -103,7 +108,7 @@ nug start toko --item perbaiki-login --task "Perbaiki login" --agent codex
 
 Supaya sebuah proyek selalu memakai Codex, isi `"agent": "codex"` pada proyek itu di `settings.json`.
 
-Codex berjalan di sandbox: folder `.git` dan jaringan terkunci, sehingga commit dan push selalu meminta izin Anda. Jika Anda memilih "don't ask again" di dialognya, Codex menyimpan izin itu untuk semua sesi berikutnya. Konteks dan kuota Codex dibaca dari rekaman sesinya di `~/.codex/sessions`; kuotanya tampil di Board dari sesi Codex terakhir di komputer itu, walaupun tidak dijalankan lewat nug. Biaya tidak tersedia di sana. Format rekaman itu bukan antarmuka resmi, jadi angkanya bisa hilang setelah Codex diperbarui.
+Codex berjalan di sandbox: folder `.git` dan jaringan terkunci, sehingga commit dan push selalu meminta izin Anda. Jika Anda memilih "don't ask again" di dialognya, Codex menyimpan izin itu untuk semua sesi berikutnya. Konteks dan kuota Codex dibaca dari rekaman sesinya di `~/.codex/sessions`; kuotanya tampil di kiri bawah panel dari sesi Codex terakhir di komputer itu, walaupun tidak dijalankan lewat nug. Biaya tidak tersedia di sana. Format rekaman itu bukan antarmuka resmi, jadi angkanya bisa hilang setelah Codex diperbarui.
 
 ## Folder kerja
 
@@ -187,6 +192,7 @@ Buat folder `adapters/<nama>/` berisi:
 
 - `adapter.json`: perintah untuk memulai dan melanjutkan sesi, tingkat izin, dan model bawaan.
 - `adapter.py`: `prepare` menulis pengaturan izin satu sesi, `model_args` dan `list_models` mengurus model. Jika agent mendukung, `parse_statusline` atau `read_usage` membaca pemakaian, dan `setup_file` memberi pengaturan sekali per komputer.
+- `icon.svg` (opsional): ikon satu warna untuk panel, terpasang dengan `nug panel install`.
 
 Contohnya ada di [adapters/agy](adapters/agy) dan [adapters/codex](adapters/codex). Inti di `nug_harness/` tidak perlu diubah.
 
@@ -198,4 +204,4 @@ python3 -m unittest
 
 ## Lisensi
 
-[MIT](LICENSE)
+[MIT](LICENSE). Ikon panel berasal dari Lucide (ISC) dan Lobe Icons (MIT); lisensinya ada di [herdr/mods/nug/icons](herdr/mods/nug/icons).

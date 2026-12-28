@@ -172,6 +172,15 @@ def _update(db, table: str, allowed: set, key: str, value, fields: dict) -> None
         db.execute(f"UPDATE {table} SET {assignments} WHERE {key} = ?", (*fields.values(), value))
 
 
+def unread_report_time(db, item_id: str) -> str | None:
+    """When the worker reported, if nothing has happened since: the user's turn to read it."""
+    last = db.execute(
+        "SELECT type, created_at FROM events WHERE item_id = ?"
+        " AND type IN ('worker', 'progress', 'report', 'decision', 'message') ORDER BY id DESC LIMIT 1",
+        (item_id,)).fetchone()
+    return last["created_at"] if last and last["type"] == "report" else None
+
+
 def live_worker(db, item_id: str):
     return db.execute(
         "SELECT * FROM workers WHERE item_id = ? AND ended_at IS NULL", (item_id,)
