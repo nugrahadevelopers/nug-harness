@@ -72,6 +72,14 @@ class Adapter:
             raise NugError(f"Agent '{self.name}' tidak melaporkan pemakaian.")
         return self._module.parse_statusline(payload)
 
+    def read_usage(self, session_id: str) -> dict | None:
+        """Usage from the agent's own session record, or None when it keeps none."""
+        return self._module.read_usage(session_id) if hasattr(self._module, "read_usage") else None
+
+    def read_quota(self) -> dict | None:
+        """The account's limits, for agents whose quota can be read without a running worker."""
+        return self._module.read_quota() if hasattr(self._module, "read_quota") else None
+
 
 def names_for(role: str) -> list:
     """Agents that can take this role."""

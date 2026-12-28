@@ -84,7 +84,9 @@ export class Board {
       .child(heading("Pekerjaan", `${workers.running} dari ${workers.max} worker`))
       .child(items.length ? v_flex().children(items.map(item => this.item(t, item)))
         : div().py(4).text_size(13).text_color(t.muted).child("Belum ada pekerjaan. Beri tugas di tab koordinator."))
-      .when(quota.length > 0, el => el.child(heading("Kuota", `dicatat ${ago(quota[0].captured_at)}`))
-        .child(v_flex().gap(12).children(quota.flatMap(one => one.limits.map(limit => this.limit(t, limit))))));
+      .when(quota.length > 0, el => el.child(heading("Kuota"))
+        .child(v_flex().gap(18).children(quota.map(({ agent, captured_at, limits }) => v_flex().gap(12)
+          .children(limits.map(limit => this.limit(t, limit)))
+          .child(div().text_size(11.5).text_color(t.dim).child(`${agent}, dicatat ${ago(captured_at)}`))))));
   }
 }

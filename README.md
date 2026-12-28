@@ -103,7 +103,7 @@ nug start toko --item perbaiki-login --task "Perbaiki login" --agent codex
 
 Supaya sebuah proyek selalu memakai Codex, isi `"agent": "codex"` pada proyek itu di `settings.json`.
 
-Codex berjalan di sandbox: folder `.git` dan jaringan terkunci, sehingga commit dan push selalu meminta izin Anda. Jika Anda memilih "don't ask again" di dialognya, Codex menyimpan izin itu untuk semua sesi berikutnya. Pemakaian konteks dan biaya belum tersedia untuk Codex.
+Codex berjalan di sandbox: folder `.git` dan jaringan terkunci, sehingga commit dan push selalu meminta izin Anda. Jika Anda memilih "don't ask again" di dialognya, Codex menyimpan izin itu untuk semua sesi berikutnya. Konteks dan kuota Codex dibaca dari rekaman sesinya di `~/.codex/sessions`; kuotanya tampil di Board dari sesi Codex terakhir di komputer itu, walaupun tidak dijalankan lewat nug. Biaya tidak tersedia di sana. Format rekaman itu bukan antarmuka resmi, jadi angkanya bisa hilang setelah Codex diperbarui.
 
 ## Folder kerja
 
@@ -186,7 +186,7 @@ Pergantian bawaan berlaku untuk sesi baru. Model worker yang sedang berjalan dig
 Buat folder `adapters/<nama>/` berisi:
 
 - `adapter.json`: perintah untuk memulai dan melanjutkan sesi, tingkat izin, dan model bawaan.
-- `adapter.py`: `prepare` menulis pengaturan izin satu sesi, `model_args` dan `list_models` mengurus model. Jika agent mendukung, `parse_statusline` membaca ID sesi serta pemakaian, dan `setup_file` memberi pengaturan sekali per komputer.
+- `adapter.py`: `prepare` menulis pengaturan izin satu sesi, `model_args` dan `list_models` mengurus model. Jika agent mendukung, `parse_statusline` atau `read_usage` membaca pemakaian, dan `setup_file` memberi pengaturan sekali per komputer.
 
 Contohnya ada di [adapters/agy](adapters/agy) dan [adapters/codex](adapters/codex). Inti di `nug_harness/` tidak perlu diubah.
 

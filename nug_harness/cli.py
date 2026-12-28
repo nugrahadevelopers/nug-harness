@@ -252,7 +252,9 @@ def run_set_model(args) -> None:
 def _live_terminals() -> tuple[dict | None, str | None]:
     """Terminals, or a warning when Herdr cannot be asked."""
     try:
-        return workers.reconcile(), None
+        live = workers.reconcile()
+        usage.refresh_from_sessions()
+        return live, None
     except NugError as error:
         return None, f"Status sesi tidak diketahui: {error}"
 
@@ -356,7 +358,7 @@ def run_board(args) -> None:
             "snoozed": inbox.snoozed_count(db),
             "quota": [{"agent": row["agent"], "captured_at": row["captured_at"], "limits": limits}
                       # Snapshots from before the panel existed hold the agent's raw object, not a list.
-                      for row in quota if isinstance(limits := json.loads(row["quota"]), list)],
+                      for row in quota if isinstance(limits := json.loads(row["quota"]), list)] + usage.account_quotas(),
             "warning": warning,
         }
     print(json.dumps(board, ensure_ascii=False))
