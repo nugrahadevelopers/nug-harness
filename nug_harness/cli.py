@@ -1,0 +1,474 @@
+"""The nug command line, used by the user, the coordinator and the workers."""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from . import config, git, inbox, models, panel, store, terminal, usage, workers
+from .errors import NugError
+
+STATUS_LABELS = {"queued": "antre", "working": "dikerjakan", "needs_decision": "PERLU PUTUSAN",
+                 "done": "selesai", "dropped": "dibatalkan"}
+SESSION_LABELS = {"working": "bekerja", "blocked": "MENUNGGU IZIN", "done": "selesai bicara", "idle": "diam",
+                  "starting": "baru dijalankan", None: "tidak melapor"}
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="nug", description="Satu koordinator, banyak worker.")
+    commands = parser.add_subparsers(dest="command", required=True, metavar="perintah")
+
+    def add(name, handler, summary):
+        sub = commands.add_parser(name, help=summary, description=summary)
+        sub.set_defaults(handler=handler)
+        return sub
+
+    add("setup", run_setup, "siapkan folder data dan pengaturan")
+    sub = add("coordinator", run_coordinator, "jalankan atau hentikan koordinator")
+    sub.add_argument("action", choices=["start", "stop"])
+    sub.add_argument("--new", action="store_true", help="mulai percakapan baru, bukan melanjutkan yang terakhir")
+
+    add("projects", run_projects, "daftar proyek").add_argument("--json", action="store_true")
+    sub = add("project-add", run_project_add, "daftarkan proyek")
+    sub.add_argument("name")
+    sub.add_argument("path")
+    sub.add_argument("--agent")
+    sub.add_argument("--base", help="branch dasar worker; bawaan: branch utama origin")
+    sub.add_argument("--no-worktree", action="store_true", help="kerjakan langsung di folder proyek")
+
+    sub = add("models", run_models, "daftar model dan model bawaan")
+    sub.add_argument("--agent")
+    sub = add("set-model", run_set_model, "ganti model bawaan koordinator atau worker")
+    sub.add_argument("role", choices=models.ROLES)
+    sub.add_argument("model", help="ID model atau beberapa kata, misalnya 'hydrogen medium'")
+    sub.add_argument("--agent")
+
+    sub = add("list", run_list, "daftar pekerjaan")
+    sub.add_argument("--all", action="store_true", help="termasuk yang selesai dan dibatalkan")
+    sub.add_argument("--json", action="store_true")
+    sub = add("show", run_show, "rincian dan riwayat satu item")
+    sub.add_argument("item")
+    sub.add_argument("--json", action="store_true")
+
+    sub = add("start", run_start, "jalankan worker baru")
+    sub.add_argument("project")
+    sub.add_argument("--item", help="nama pekerjaan; bawaan: nama proyek")
+    sub.add_argument("--title")
+    sub.add_argument("--task", help="tanpa ini, worker siaga")
+    sub.add_argument("--agent")
+    sub.add_argument("--model", help="ID model atau beberapa kata, misalnya 'neon high'")
+    sub.add_argument("--kind", default="code", choices=["code", "review", "content", "task", "other"])
+    sub = add("send", run_send, "kirim pesan ke worker")
+    sub.add_argument("item")
+    sub.add_argument("text")
+    sub = add("read", run_read, "lihat layar worker")
+    sub.add_argument("item")
+    sub.add_argument("--lines", type=int, default=40)
+    add("stop", run_stop, "hentikan sesi worker, item tetap ada").add_argument("item")
+    sub = add("resume", run_resume, "lanjutkan sesi worker yang mati")
+    sub.add_argument("item")
+    sub.add_argument("--model", help="ganti model; bawaan: model sesi sebelumnya")
+    for name, status, summary in (("close", "done", "tutup item sebagai selesai"),
+                                  ("drop", "dropped", "tutup item sebagai batal")):
+        sub = add(name, run_finish, summary)
+        sub.add_argument("item")
+        sub.add_argument("--note")
+        sub.set_defaults(status=status)
+
+    add("clean", run_clean, "hapus worktree sisa dari item yang sudah ditutup, jika aman")
+
+    sub = add("progress", run_progress, "catat kemajuan (dipakai worker)")
+    sub.add_argument("item")
+    sub.add_argument("text")
+    sub.add_argument("--phase", choices=store.PHASES)
+    sub.add_argument("--next", dest="next_step")
+    sub.add_argument("--decision")
+    sub.add_argument("--option", action="append", default=[], help="satu pilihan jawaban; boleh diulang")
+    sub.add_argument("--report")
+    sub.add_argument("--status", choices=["working"])
+
+    entries = add("inbox", None, "hal yang menunggu Anda").add_subparsers(dest="action", required=True, metavar="aksi")
+
+    def add_inbox(name, handler, summary):
+        sub = entries.add_parser(name, help=summary, description=summary)
+        sub.set_defaults(handler=handler)
+        return sub
+
+    add_inbox("list", run_inbox_list, "daftar Inbox").add_argument("--json", action="store_true")
+    sub = add_inbox("show", run_inbox_show, "rincian satu item Inbox")
+    sub.add_argument("id")
+    sub.add_argument("--json", action="store_true")
+    sub = add_inbox("add", run_inbox_add, "catat sesuatu; akhiran seperti 'besok 9' menundanya")
+    sub.add_argument("text")
+    sub.add_argument("--urgent", action="store_true")
+    sub.add_argument("--note", action="store_true", help="simpan saja, tidak mengabari koordinator")
+    sub = add_inbox("answer", run_inbox_answer, "jawab; hanya untuk pengguna")
+    sub.add_argument("id")
+    choice = sub.add_mutually_exclusive_group(required=True)
+    choice.add_argument("--option", type=int, help="nomor pilihan, mulai dari 1")
+    choice.add_argument("--text")
+    sub = add_inbox("complete", run_inbox_complete, "lengkapi item (dipakai koordinator)")
+    sub.add_argument("id")
+    for name in ("--title", "--ask", "--context", "--item"):
+        sub.add_argument(name)
+    sub.add_argument("--option", action="append", default=[])
+    sub.add_argument("--link", action="append", default=[])
+    sub.add_argument("--urgency", choices=inbox.URGENCIES)
+    sub = add_inbox("close", run_inbox_close, "tutup item Inbox")
+    sub.add_argument("id")
+    sub.add_argument("--note")
+
+    add("panel", run_panel, "pasang atau perbarui panel di Herdr").add_argument("action", choices=["install"])
+    add("board", run_board, "seluruh keadaan sebagai JSON (dipakai panel)")
+
+    sub = add("statusline", run_statusline, "terima data pemakaian (dipakai adapter)")
+    sub.add_argument("--owner", required=True)
+    sub.add_argument("--agent", required=True)
+    return parser
+
+
+WORKER_COMMANDS = {"progress", "show", "list", "projects", "models", "statusline"}
+
+
+def main(argv=None) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        if args.command not in WORKER_COMMANDS and config.settings_path().exists():
+            workers.refuse_worker(args.command)
+        args.handler(args)
+    except NugError as error:
+        print(f"nug: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+# ---------- setup ----------
+
+def run_setup(args) -> None:
+    if config.settings_path().exists():
+        config.load_settings()
+        print(f"Sudah siap. Pengaturan: {config.settings_path()}")
+        return
+    config.home().mkdir(parents=True, exist_ok=True)
+    config.home().chmod(0o700)
+    config.save_settings(config.DEFAULT_SETTINGS)
+    with store.connect():
+        pass
+    print(f"Siap. Pengaturan: {config.settings_path()}")
+    print("Berikutnya: nug project-add <nama> <folder>, lalu nug coordinator start")
+
+
+def run_coordinator(args) -> None:
+    if args.action == "stop":
+        workers.stop_coordinator()
+        print("Koordinator dihentikan. Worker tetap berjalan.")
+        return
+    result = workers.start_coordinator(config.load_settings(), args.new)
+    memory = "melanjutkan percakapan terakhir" if result["remembers"] else "percakapan baru"
+    print(f"Koordinator berjalan di terminal {result['terminal']} dengan model {result['model'] or 'bawaan agent'} ({memory}).")
+    print("Buka di aplikasi Herdr, atau: hc attach koordinator")
+
+
+def run_projects(args) -> None:
+    projects = config.load_settings()["projects"]
+    if args.json:
+        print(json.dumps(projects, indent=2, ensure_ascii=False))
+    elif not projects:
+        print("Belum ada proyek. Tambahkan: nug project-add <nama> <folder>")
+    for name, project in ({} if args.json else projects).items():
+        place = "worktree terpisah" if project.get("worktree", True) else "langsung di folder proyek"
+        print(f"{name}: {project['path']} | {project.get('agent') or 'agent utama'} | {place}")
+
+
+def run_project_add(args) -> None:
+    settings = config.load_settings()
+    config.check_id(args.name, "Nama proyek")
+    if args.name in settings["projects"]:
+        raise NugError(f"Proyek '{args.name}' sudah ada. Ubah di {config.settings_path()}.")
+    if args.agent:
+        workers.Adapter(args.agent)
+    project = {"path": str(git.repo_root(Path(args.path).expanduser().resolve()))}
+    project.update({key: value for key, value in (("agent", args.agent), ("base", args.base)) if value})
+    if args.no_worktree:
+        project["worktree"] = False
+    settings["projects"] = {**settings["projects"], args.name: project}
+    config.save_settings(settings)
+    print(f"Proyek '{args.name}' ditambahkan: {project['path']}")
+
+
+def run_panel(args) -> None:
+    config.load_settings()
+    result = panel.install()
+    print(f"Panel terpasang: {result['layout']}")
+    if result["backup"]:
+        print(f"Layout sebelumnya disimpan: {result['backup']}")
+    print("Tampilkan dengan Cmd+Shift+L di Herdr, atau: herdr-app do layout.switch --name nug")
+
+
+def run_models(args) -> None:
+    settings = config.load_settings()
+    adapter = workers.Adapter(args.agent or settings["default_agent"])
+    for role, label in (("coordinator", "koordinator"), ("worker", "worker")):
+        print(f"Bawaan {label}: {models.default_for(settings, adapter, role) or 'pilihan agent'}")
+    listed = models.available(adapter)
+    print(f"\nModel {adapter.name}:" if listed else f"\nDaftar model {adapter.name} tidak tersedia.")
+    for name, label in listed.items():
+        print(f"  {name}  ({label})")
+
+
+def run_set_model(args) -> None:
+    settings = config.load_settings()
+    role_agent = settings["coordinator_agent" if args.role == "coordinator" else "default_agent"]
+    adapter = workers.Adapter(args.agent or role_agent)
+    model = models.resolve(adapter, args.model)
+    chosen = {**(settings["agents"].get(adapter.name) or {}), f"{args.role}_model": model}
+    config.save_settings({**settings, "agents": {**settings["agents"], adapter.name: chosen}})
+    print(f"Model bawaan {args.role} untuk {adapter.name}: {model}. Berlaku untuk sesi yang dimulai setelah ini.")
+
+
+# ---------- viewing ----------
+
+def _live_terminals() -> tuple[dict | None, str | None]:
+    """Terminals, or a warning when Herdr cannot be asked."""
+    try:
+        return workers.reconcile(), None
+    except NugError as error:
+        return None, f"Status sesi tidak diketahui: {error}"
+
+
+def _item_view(db, item, live: dict | None) -> dict:
+    worker = store.live_worker(db, item["id"])
+    recent = store.last_usage(db, workers.worker_name(item["id"]))
+    view = {key: item[key] for key in item.keys() if key != "brief"}
+    view["worker"] = {key: worker[key] for key in worker.keys()} if worker else None
+    view["session"] = terminal.describe(live.get(worker["terminal"])) if worker and live is not None else None
+    view["usage"] = {key: recent[key] for key in ("cost_usd", "context_percent", "captured_at")} if recent else None
+    return view
+
+
+def run_list(args) -> None:
+    config.load_settings()
+    live, warning = _live_terminals()
+    with store.connect() as db:
+        rows = db.execute("SELECT * FROM items ORDER BY CASE status WHEN 'needs_decision' THEN 0"
+                          " WHEN 'working' THEN 1 WHEN 'queued' THEN 2 ELSE 3 END, updated_at DESC").fetchall()
+        views = [_item_view(db, row, live) for row in rows if args.all or row["status"] in store.OPEN_STATUSES]
+    if args.json:
+        print(json.dumps({"items": views, "warning": warning}, indent=2, ensure_ascii=False))
+        return
+    if warning:
+        print(warning)
+    if not views:
+        print("Tidak ada pekerjaan terbuka.")
+    for view in views:
+        print("\n".join(_format_item(view)))
+
+
+def _format_item(view: dict) -> list:
+    session = "sesi tidak berjalan"
+    if view["worker"]:
+        state = view["session"]
+        session = f"{view['worker']['agent']}, {view['worker']['model'] or 'model bawaan'}: " + (SESSION_LABELS.get(state["state"], state["state"]) if state else "?")
+        if state and state["message"] and state["state"] == "blocked":
+            session += f" ({state['message']})"
+    lines = [f"{view['id']} [{STATUS_LABELS[view['status']]}, {view['phase']}] {view['title']}", f"  {session}"]
+    if view["decision"]:
+        lines.append(f"  Pertanyaan: {view['decision']}")
+    if view["next_step"]:
+        lines.append(f"  Berikutnya: {view['next_step']}")
+    return lines
+
+
+def run_show(args) -> None:
+    config.load_settings()
+    live, warning = _live_terminals()
+    with store.connect() as db:
+        item = store.get_item(db, args.item)
+        view = _item_view(db, item, live)
+        last = store.last_worker(db, args.item)
+        view["events"] = [dict(row) for row in db.execute(
+            "SELECT type, detail, created_at FROM events WHERE item_id = ? ORDER BY id", (args.item,))]
+    if args.json:
+        print(json.dumps({**view, "brief": item["brief"], "warning": warning}, indent=2, ensure_ascii=False))
+        return
+    print("\n".join(_format_item(view)))
+    print(f"  Proyek: {view['project']}")
+    if last:
+        print(f"  Folder: {last['cwd']}\n  Branch: {last['branch']} (dari {last['base_branch']})")
+        print(f"  Git: {git.summary(Path(last['cwd']))}")
+    recent = view["usage"]
+    context = f"{recent['context_percent']:.1f}%" if recent and recent["context_percent"] is not None else "tidak tersedia"
+    cost = f"${recent['cost_usd']:.2f}" if recent and recent["cost_usd"] is not None else "tidak tersedia"
+    print(f"  Konteks: {context} | Biaya: {cost}")
+    if view["last_report"]:
+        print(f"  Laporan terakhir: {view['last_report']}")
+    print("  Riwayat:")
+    for event in view["events"]:
+        print(f"    {event['created_at'][5:16].replace('T', ' ')}  {event['type']:<11} {event['detail']}")
+
+
+def run_board(args) -> None:
+    settings = config.load_settings()
+    live, warning = _live_terminals()
+    entry = next((entry for entry in (live or {}).values() if entry.get("name") == config.COORDINATOR_TERMINAL), None)
+    with store.connect() as db:
+        rows = db.execute("SELECT * FROM items WHERE status IN (?, ?, ?) ORDER BY updated_at DESC",
+                          store.OPEN_STATUSES).fetchall()
+        quota = db.execute("SELECT agent, quota, captured_at FROM usage_snapshots WHERE quota IS NOT NULL"
+                           " AND id IN (SELECT MAX(id) FROM usage_snapshots WHERE quota IS NOT NULL GROUP BY agent)")
+        board = {
+            "coordinator": {"name": settings["coordinator_name"], "terminal": entry["address"],
+                            "session": terminal.describe(entry)} if entry else None,
+            "coordinator_name": settings["coordinator_name"],
+            "items": [_item_view(db, row, live) for row in rows],
+            "workers": {"running": len(store.live_workers(db)), "max": settings["max_workers"]},
+            "inbox": inbox.visible(db),
+            "snoozed": inbox.snoozed_count(db),
+            "quota": [{"agent": row["agent"], "captured_at": row["captured_at"], "limits": limits}
+                      # Snapshots from before the panel existed hold the agent's raw object, not a list.
+                      for row in quota if isinstance(limits := json.loads(row["quota"]), list)],
+            "warning": warning,
+        }
+    print(json.dumps(board, ensure_ascii=False))
+
+
+# ---------- inbox ----------
+
+INBOX_STATES = {"enriching": "sedang dilengkapi", "open": "menunggu Anda", "answered": "jawaban terkirim",
+                "closed": "ditutup"}
+
+
+def _format_entry(entry: dict) -> list:
+    urgency = {"normal": "", "today": ", hari ini", "urgent": ", MENDESAK"}[entry["urgency"]]
+    lines = [f"{entry['key']} [{INBOX_STATES[entry['state']]}{urgency}] {entry['title']}"]
+    if entry["ask"]:
+        lines.append(f"  {entry['ask']}")
+    return lines + [f"  {number}) {option}" for number, option in enumerate(entry["options"], 1)]
+
+
+def run_inbox_list(args) -> None:
+    config.load_settings()
+    with store.connect() as db:
+        entries, snoozed = inbox.visible(db), inbox.snoozed_count(db)
+    if args.json:
+        print(json.dumps({"entries": entries, "snoozed": snoozed}, indent=2, ensure_ascii=False))
+        return
+    print("\n".join(line for entry in entries for line in _format_entry(entry)) or "Inbox kosong.")
+    if snoozed:
+        print(f"{snoozed} item ditunda.")
+
+
+def run_inbox_show(args) -> None:
+    config.load_settings()
+    with store.connect() as db:
+        entry = inbox.view(db, inbox.get(db, inbox.parse_id(args.id)))
+    if args.json:
+        print(json.dumps(entry, indent=2, ensure_ascii=False))
+        return
+    print("\n".join(_format_entry(entry)))
+    for label, value in (("Konteks", entry["context"]), ("Item", entry["item_id"]), ("Dari", entry["sender"])):
+        if value:
+            print(f"  {label}: {value}")
+    for link in entry["links"]:
+        print(f"  Link: {link}")
+    for event in entry["events"]:
+        print(f"    {event['created_at'][5:16].replace('T', ' ')}  {event['detail']}")
+
+
+def run_inbox_add(args) -> None:
+    result = inbox.add(config.load_settings(), args.text, args.urgent, args.note)
+    print(f"Tersimpan sebagai {result['key']}: {result['title']}")
+    if result["snooze_until"]:
+        print(f"Muncul lagi {result['snooze_until']:%d-%m-%Y %H:%M}.")
+    if result["warning"]:
+        print(result["warning"])
+
+
+def run_inbox_answer(args) -> None:
+    settings = config.load_settings()
+    inbox.refuse_coordinator()
+    inbox.answer(settings, inbox.parse_id(args.id), args.option, args.text)
+    print("Jawaban terkirim ke koordinator.")
+
+
+def run_inbox_complete(args) -> None:
+    config.load_settings()
+    inbox.complete(inbox.parse_id(args.id), args.title, args.ask, args.context, args.option, args.link, args.item,
+                   args.urgency)
+    print("Item dilengkapi.")
+
+
+def run_inbox_close(args) -> None:
+    config.load_settings()
+    inbox.close(inbox.parse_id(args.id), args.note)
+    print("Item Inbox ditutup.")
+
+
+# ---------- workers ----------
+
+def run_start(args) -> None:
+    result = workers.start(config.load_settings(), args.project, args.item, args.title, args.task, args.agent, args.model,
+                           args.kind)
+    print(f"Worker {result['worker']} berjalan dengan {result['agent']} ({result['model'] or 'model bawaan'}) di terminal {result['terminal']}.")
+    print(f"Folder: {result['cwd']}\nBranch: {result['branch']}")
+    for notice in result["notices"]:
+        print(f"Catatan: {notice}.")
+    print("Folder baru biasanya perlu dipercaya dulu. Jawab pertanyaannya di tab worker.")
+
+
+def run_send(args) -> None:
+    workers.send(args.item, args.text)
+    print(f"Terkirim ke {workers.worker_name(args.item)}.")
+
+
+def run_read(args) -> None:
+    print(workers.read(args.item, max(1, min(args.lines, 500))))
+
+
+def run_stop(args) -> None:
+    result = workers.stop(args.item)
+    print(f"Sesi dihentikan. Folder tetap ada: {result['cwd']} ({result['git']}).")
+
+
+def run_resume(args) -> None:
+    result = workers.resume(config.load_settings(), args.item, args.model)
+    memory = "ingatan sesi lama dipakai" if result["remembers"] else "sesi baru dengan ringkasan catatan"
+    print(f"Worker berjalan lagi di terminal {result['terminal']} dengan model "
+          f"{result['model'] or 'bawaan agent'} ({memory}).")
+
+
+def run_finish(args) -> None:
+    result = workers.finish(args.item, args.status, args.note)
+    print(f"Item '{args.item}' ditutup: {STATUS_LABELS[args.status]}.")
+    if result:
+        _print_tidied(result)
+
+
+def _print_tidied(result: dict) -> None:
+    if result["removed"]:
+        print(f"Worktree '{result['item']}' dihapus karena semua isinya sudah tersimpan. Branch-nya tetap ada.")
+    elif result["kept_because"]:
+        print(f"Worktree dipertahankan: {result['cwd']}\nAlasan: {result['kept_because']}.")
+
+
+def run_clean(args) -> None:
+    config.load_settings()
+    results = workers.clean()
+    for result in results:
+        _print_tidied(result)
+    if not results:
+        print("Tidak ada worktree sisa dari item yang sudah ditutup.")
+
+
+def run_progress(args) -> None:
+    warning = workers.progress(config.load_settings(), args.item, args.text, args.phase, args.next_step,
+                               args.decision, args.option, args.report, args.status)
+    print(warning or "Tercatat.")
+
+
+def run_statusline(args) -> None:
+    # Shown at the bottom of the agent's screen; a broken payload must not disturb the session.
+    try:
+        usage.record_statusline(args.owner, args.agent, json.load(sys.stdin))
+    except (NugError, ValueError, OSError, store.sqlite3.Error):
+        pass
+    print(args.owner)

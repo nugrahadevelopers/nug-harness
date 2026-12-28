@@ -1,0 +1,12 @@
+{
+  "label": "Antigravity CLI",
+  "default_model": "gemini-helium-medium",
+  "start": ["agy", "{model}", "{mode}", "--settings", "{settings}", "--add-dir", "{guard_dir}", "--prompt-interactive", "{task}"],
+  "resume": ["agy", "{model}", "{mode}", "--settings", "{settings}", "--add-dir", "{guard_dir}", "--conversation", "{session_id}"],
+  "modes": {
+    "ask": [],
+    "edit": ["--mode", "accept-edits"],
+    "auto": ["--mode", "auto"]
+  },
+  "model": ["--model", "{model}"]
+}

@@ -1,0 +1,47 @@
+{
+  "id": "root",
+  "type": "row",
+  "title": "nug-harness",
+  "titlebar": "none",
+  "traffic_lights": [12, 16],
+  "background": "chrome",
+  "terminal_padding": [6, 18],
+  "divider": { "width": 1, "color": "border", "hover": "accent" },
+  "children": [
+    {
+      "id": "nug-sessions", "type": "block", "size": { "px": 270 }, "min": 200, "max": 420,
+      "content": { "mod": "nug", "props": { "view": "sessions" } }
+    },
+    {
+      "id": "work", "type": "column", "resizable": false,
+      "children": [
+        {
+          "id": "nug-bar", "type": "block", "size": { "px": 46 }, "window_drag": true,
+          "content": { "mod": "nug", "props": { "view": "bar" } }
+        },
+        {
+          "id": "work-body", "type": "row",
+          "divider": { "width": 1, "color": "border", "hover": "accent" },
+          "children": [
+            {
+              "id": "main", "type": "block", "background": "border",
+              "content": {
+                "tab": "active",
+                "pane": {
+                  "gap": 1, "background": "background", "veil": 0.15, "lone": true,
+                  "border": { "width": 1, "color": "background" },
+                  "focus": { "width": 1, "color": "accent" }, "focus_lone": false,
+                  "header": { "content": { "mod": "sheet-pane" }, "program_background": true, "height": 32 }
+                }
+              }
+            },
+            {
+              "id": "nug-board", "type": "block", "size": { "px": 380 }, "min": 300, "max": 640,
+              "content": { "mod": "nug", "props": { "view": "board" } }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

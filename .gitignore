@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.DS_Store
+
+# Dibuat otomatis oleh "herdr-app check"
+herdr/mods/nug/*.d.ts
+herdr/mods/nug/jsconfig.json

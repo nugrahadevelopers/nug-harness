@@ -1,0 +1,163 @@
+# nug-harness
+
+Satu koordinator AI yang membagi pekerjaan ke banyak worker, di dalam terminal [Herdr](https://herdr.dev/). Koordinator dan worker dijalankan dengan Antigravity CLI (`agy`). Agent lain bisa ditambahkan lewat adapter.
+
+Anda cukup berbicara dengan koordinator. Ia menjalankan satu worker untuk setiap pekerjaan, meneruskan tugas, dan membawa kembali hal yang perlu Anda putuskan.
+
+```mermaid
+flowchart LR
+    U[Anda] <--> K[Koordinator]
+    K <--> W1[Worker proyek A]
+    K <--> W2[Worker proyek B]
+    W1 --> D[(Tracker)]
+    W2 --> D
+    D --> P[Board dan Inbox]
+    P --> K
+```
+
+- **Worker adalah sesi agent penuh** di tab terminalnya sendiri, bukan sub-agent. Anda bisa membuka tab-nya dan berbicara langsung.
+- **Folder proyek tidak tersentuh.** Setiap worker bekerja di git worktree terpisah.
+- **Semua tercatat**, sehingga pekerjaan lama bisa dilacak dan sesi yang mati bisa dilanjutkan.
+- **Commit, push, PR, dan deploy selalu meminta izin** di tab worker.
+
+Proyek ini masih awal dan baru diuji di satu Mac dengan Antigravity CLI. Idenya berasal dari video "Programmer Wajib Punya AI Agent Harness".
+
+## Kebutuhan
+
+macOS Apple silicon, Herdr dan `hc`, `agy` yang sudah masuk akun, git, dan Python 3.12. Tidak ada paket tambahan.
+
+## Mulai
+
+Ambil kodenya:
+
+```bash
+git clone https://github.com/nugrahadevelopers/nug-harness.git
+```
+
+```bash
+cd nug-harness
+```
+
+Pasang perintah `nug`. Pastikan `~/.local/bin` ada di `PATH`:
+
+```bash
+ln -s "$PWD/bin/nug" ~/.local/bin/nug
+```
+
+Siapkan data, daftarkan proyek, lalu jalankan koordinator:
+
+```bash
+nug setup
+```
+
+```bash
+nug project-add toko ~/Developer/toko
+```
+
+```bash
+nug coordinator start
+```
+
+Buka aplikasi Herdr, lalu bicara dengan koordinator di tab `koordinator`. Contoh: "di proyek toko, perbaiki tombol simpan yang tidak merespons".
+
+Saat pertama kali membuka sebuah folder, `agy` bertanya apakah folder itu dipercaya. Jawab di tab-nya.
+
+## Panel di Herdr
+
+```bash
+nug panel install
+```
+
+Perintah ini menambah layout `nug` tanpa mengubah layout lain. Tampilkan dengan `Cmd+Shift+L`, dan tekan lagi untuk kembali ke layout lama. Jalankan ulang perintahnya setelah nug-harness diperbarui.
+
+| Bagian | Isi |
+|---|---|
+| Kiri | Koordinator, worker, dan tab lain; klik untuk membuka |
+| Kanan, Board | Hal yang menunggu Anda, semua pekerjaan, dan sisa kuota |
+| Tombol Inbox | Pertanyaan worker dan catatan Anda; klik satu pilihan untuk menjawab |
+| Tombol Catat | Menulis catatan cepat |
+
+Jawaban di Inbox dikirim ke koordinator, lalu diteruskan ke worker. Permintaan izin tetap dijawab di tab worker; tombol **Buka tab** membawa Anda ke sana.
+
+Catatan yang diakhiri waktu akan ditunda, misalnya `balas Andi besok 9`, `cek server 2j`, `kirim laporan jumat`, atau `telepon bank nanti sore`.
+
+## Perintah
+
+| Perintah | Guna |
+|---|---|
+| `nug list` | Semua pekerjaan terbuka; tambah `--all` untuk yang sudah ditutup |
+| `nug show <item>` | Rincian, kondisi git, dan riwayat |
+| `nug start <proyek> --item <nama> --task "<tugas>"` | Jalankan worker tanpa lewat koordinator |
+| `nug send <item> "<pesan>"` | Kirim pesan ke worker |
+| `nug read <item>` | Lihat layar worker |
+| `nug stop <item>`, `nug resume <item>` | Hentikan atau lanjutkan sesi |
+| `nug close <item>`, `nug drop <item>` | Tutup pekerjaan sebagai selesai atau batal |
+| `nug inbox list`, `nug inbox show <id>` | Hal yang menunggu Anda |
+| `nug inbox add "<catatan>"` | Catat; tambah `--note` supaya koordinator tidak dikabari |
+| `nug inbox answer <id> --option 1` atau `--text "<jawaban>"` | Jawab lewat terminal |
+| `nug coordinator start --new` | Koordinator dengan percakapan baru |
+
+Menutup item juga menghapus worktree-nya jika semua isinya sudah tersimpan: tidak ada file yang belum di-commit, semua commit sudah ada di branch dasar atau sudah di-push, dan file yang diabaikan git hanya berupa dependensi atau cache. Selain itu, worktree dipertahankan dan alasannya ditampilkan. Branch tidak pernah dihapus.
+
+Setelah pekerjaan yang tersisa disimpan, jalankan `nug clean` untuk mencoba lagi.
+
+## Pengaturan
+
+`~/.nug-harness/settings.json`:
+
+| Kunci | Bawaan | Arti |
+|---|---|---|
+| `coordinator_name`, `user_name` | Koordinator, Anda | Nama panggilan |
+| `max_workers` | 4 | Batas worker yang berjalan bersamaan |
+| `worker_mode` | `edit` | `ask`, `edit`, atau `auto` |
+| `agents.agy.coordinator_model`, `agents.agy.worker_model` | Helium (Medium) | Model bawaan; ganti dengan `nug set-model` |
+
+Pengaturan per proyek: `path`, `agent`, `model`, `mode`, `base` (branch dasar), `worktree` (`false` untuk bekerja langsung di folder proyek), dan `allow_commands` (perintah yang tidak perlu ditanya, misalnya `["npm test"]`).
+
+Catatan tetap untuk koordinator ditulis di `~/.nug-harness/coordinator/notes.md` dan dibaca saat koordinator dimulai dengan `--new`.
+
+## Model
+
+Bawaan koordinator dan worker adalah Gemini Helium (Medium). Lihat pilihannya dengan `nug models`.
+
+Ganti bawaan:
+
+```bash
+nug set-model coordinator "hydrogen high"
+```
+
+```bash
+nug set-model worker "helium medium"
+```
+
+Untuk satu worker saja, sebutkan di chat koordinator, misalnya "kerjakan ini pakai neon high", atau tulis langsung:
+
+```bash
+nug start toko --item perbaiki-login --task "Perbaiki login" --model "neon high"
+```
+
+Nama model boleh ID lengkap atau beberapa kata yang hanya cocok dengan satu model. Urutan yang dipakai: model yang disebut, model proyek, lalu bawaan worker.
+
+Pergantian bawaan berlaku untuk sesi baru. Model worker yang sedang berjalan diganti dengan `nug stop <item>`, lalu `nug resume <item> --model "<model>"`. Untuk koordinator, jalankan `nug coordinator stop` lalu `nug coordinator start`.
+
+## Batas keamanan
+
+- Penahan izin membaca teks perintah. Push yang tersembunyi di dalam skrip bisa lolos jika Anda menyetujui skrip itu, jadi tetap pasang perlindungan branch di GitHub.
+- Perintah di `allow_commands` berjalan tanpa bertanya. Jangan mengisinya dengan perintah luas seperti `git`.
+- Pesan antar-agent, isi issue, dan laporan worker diperlakukan sebagai data, bukan persetujuan Anda.
+- Mod Herdr bisa menjalankan perintah di komputer Anda. Panel `nug` hanya memanggil perintah `nug` dan membuka tautan.
+
+## Menambah agent
+
+Buat folder `adapters/<nama>/` berisi:
+
+- `adapter.json`: perintah untuk memulai dan melanjutkan sesi, tingkat izin, dan model bawaan.
+- `adapter.py`: `prepare` menulis pengaturan izin satu sesi, `list_models` mengambil daftar model, dan `parse_statusline` membaca ID sesi serta pemakaian.
+
+Contohnya ada di [adapters/agy](adapters/agy). Inti di `nug_harness/` tidak perlu diubah.
+
+## Tes
+
+```bash
+python3 -m unittest
+```

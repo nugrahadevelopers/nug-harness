@@ -1,0 +1,1 @@
+{ "place": "none", "title": "nug-harness", "palette": [{ "title": "Buka Inbox", "command": "mod.open", "args": { "name": "nug" }, "words": "inbox nug putusan", "group": "nug-harness" }], "overlay": { "width": 960, "height": 640 } }
