@@ -2,10 +2,14 @@
 import argparse
 import json
 import sys
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import config, git, inbox, models, panel, store, terminal, usage, workers
 from .errors import NugError
+
+# How much finished work the panel shows; "nug list --all" has the rest.
+CLOSED_DAYS, CLOSED_LIMIT = 7, 30
 
 STATUS_LABELS = {"queued": "antre", "working": "dikerjakan", "needs_decision": "PERLU PUTUSAN",
                  "done": "selesai", "dropped": "dibatalkan"}
@@ -291,7 +295,8 @@ def run_show(args) -> None:
             "SELECT type, detail, created_at FROM events WHERE item_id = ? ORDER BY id", (args.item,))]
     if args.json:
         saved = git.summary(Path(last["cwd"])) if last else None
-        print(json.dumps({**view, "brief": item["brief"], "git": saved, "warning": warning}, indent=2,
+        print(json.dumps({**view, "brief": item["brief"], "git": saved,
+                          "last_worker": dict(last) if last else None, "warning": warning}, indent=2,
                          ensure_ascii=False))
         return
     print("\n".join(_format_item(view)))
@@ -318,6 +323,10 @@ def run_board(args) -> None:
     with store.connect() as db:
         rows = db.execute("SELECT * FROM items WHERE status IN (?, ?, ?) ORDER BY updated_at DESC",
                           store.OPEN_STATUSES).fetchall()
+        since = (datetime.now().astimezone() - timedelta(days=CLOSED_DAYS)).isoformat(timespec="seconds")
+        closed = db.execute("SELECT id, project, title, status, phase, last_report, updated_at FROM items"
+                            " WHERE status IN ('done', 'dropped') AND updated_at >= ? ORDER BY updated_at DESC LIMIT ?",
+                            (since, CLOSED_LIMIT)).fetchall()
         quota = db.execute("SELECT agent, quota, captured_at FROM usage_snapshots WHERE quota IS NOT NULL"
                            " AND id IN (SELECT MAX(id) FROM usage_snapshots WHERE quota IS NOT NULL GROUP BY agent)")
         board = {
@@ -325,6 +334,7 @@ def run_board(args) -> None:
                             "session": terminal.describe(entry)} if entry else None,
             "coordinator_name": settings["coordinator_name"],
             "items": [_item_view(db, row, live) for row in rows],
+            "closed": [dict(row) for row in closed],
             "workers": {"running": len(store.live_workers(db)), "max": settings["max_workers"]},
             "inbox": inbox.visible(db),
             "snoozed": inbox.snoozed_count(db),

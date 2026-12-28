@@ -2,7 +2,7 @@ import { div } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { focused, run, setBadge, spaces, theme } from "herdr";
 import { follow } from "./data.js";
-import { button, openCapture, openInbox } from "./ui.js";
+import { button, openCapture, openInbox, openKanban } from "./ui.js";
 
 export class Bar {
   constructor(cx) {
@@ -19,6 +19,7 @@ export class Bar {
       .child(div().flex_1().min_w(0).truncate().font_medium().child(tab?.name ?? "Belum ada tab"))
       .child(button("nug-capture", "Catat", {}, openCapture))
       .child(button("nug-inbox", waiting ? `Inbox ${waiting}` : "Inbox", { primary: waiting > 0 }, () => openInbox()))
+      .child(button("nug-kanban", "Kanban", {}, openKanban))
       .child(button("nug-toggle-board", "Board", {}, () => run("layout.toggle", { id: "nug-board" })));
   }
 }

@@ -2,7 +2,7 @@ import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { theme } from "herdr";
 import { openFolder } from "./data.js";
-import { button, dot, itemState, openInbox, phaseLabel, sessionLabel, when } from "./ui.js";
+import { ago, button, dot, itemState, openInbox, phaseLabel, sessionLabel, when } from "./ui.js";
 
 const TABS = [["summary", "Ringkas"], ["detail", "Detail"], ["history", "Riwayat"]];
 const EVENT = {
@@ -11,10 +11,14 @@ const EVENT = {
   dropped: "Dibatalkan", cleaned: "Dibersihkan",
 };
 const RECENT_STEPS = 5;
+const CLOSED = ["done", "dropped"];
 
+// source: whoever holds the board and the close control (Side or Kanban).
+// actions(item): the buttons beside the title.
 export class WorkerDetail {
-  constructor(side) {
-    this.side = side;
+  constructor(source, actions) {
+    this.source = source;
+    this.actions = actions;
     this.reset();
   }
 
@@ -63,7 +67,7 @@ export class WorkerDetail {
 
   summary(item, detail) {
     const t = theme();
-    const question = this.side.board.inbox.find(entry => entry.item_id === item.id && entry.state === "open");
+    const question = this.source.board.inbox.find(entry => entry.item_id === item.id && entry.state === "open");
     const context = detail.usage?.context_percent;
     const cost = detail.usage?.cost_usd;
     const steps = detail.events.filter(event => event.type === "progress").reverse().slice(0, RECENT_STEPS);
@@ -74,44 +78,49 @@ export class WorkerDetail {
       .when(Boolean(detail.next_step), el => el.child(this.section("Langkah berikutnya", this.text(detail.next_step))))
       .when(Boolean(detail.last_report), el => el.child(this.section("Laporan terakhir", this.text(detail.last_report))))
       .child(this.facts([
-        ["Agent", `${item.worker.agent}, ${item.worker.model ?? "model bawaan"}`],
-        ["Git", detail.git],
+        ["Agent", detail.last_worker && `${detail.last_worker.agent}, ${detail.last_worker.model ?? "model bawaan"}`],
+        // The folder as it is now, which says nothing about work closed earlier.
+        ["Git", CLOSED.includes(item.status) ? null : detail.git],
         ["Konteks", context == null ? "tidak tersedia" : `${context.toFixed(1)}% terpakai`],
         ["Biaya", cost == null ? "tidak tersedia" : `$${cost.toFixed(2)}, perkiraan harga API`],
       ]))
       .child(this.section("Kemajuan terbaru", this.events(steps, false)))
-      .child(this.section("Tutup pekerjaan", this.side.closing.render(item)));
+      .when(!CLOSED.includes(item.status), el => el.child(this.section("Tutup pekerjaan", this.source.closing.render(item))));
   }
 
   details(item, detail) {
-    const { worker } = item;
+    const worker = detail.last_worker;
     return v_flex().gap(20)
       .child(this.section("Permintaan awal", this.text(detail.origin || "Tanpa tugas awal; worker siaga.")))
       .child(this.facts([
         ["Item", item.id],
         ["Proyek", item.project],
+      ].concat(!worker ? [] : [
         ["Branch", worker.base_branch ? `${worker.branch}, dari ${worker.base_branch}` : worker.branch],
         ["Folder", worker.cwd],
         ["Izin", { ask: "Selalu bertanya", edit: "Boleh mengubah file", auto: "Agent menilai sendiri" }[worker.mode]],
         ["Terminal", worker.terminal],
         ["ID sesi", worker.session_id ?? "belum dilaporkan"],
         ["Dijalankan", when(worker.started_at)],
-      ]))
-      .child(h_flex().gap(8)
+      ])))
+      .when(Boolean(worker), el => el.child(h_flex().gap(8)
         .child(button("nug-worker-folder", "Buka folder", {}, () => openFolder(worker.cwd)))
         .child(button("nug-worker-copy", this.copied ? "Tersalin" : "Salin path", {}, (_e, cx) => {
           cx.write_to_clipboard(worker.cwd);
           this.copied = true;
           cx.notify();
           cx.timer.after(1500, (cx) => { this.copied = false; cx.notify(); });
-        })))
+        }))))
       .child(this.section("Surat tugas", v_flex().gap(3).children((detail.brief ?? "Belum tersedia").split("\n").map(line =>
         div().min_h(8).text_size(12.5).text_color(theme().muted).child(line)))));
   }
 
-  render(item, detail, error) {
+  render(item, { value, error }) {
     const t = theme();
-    const state = sessionLabel(itemState(item));
+    const detail = value?.id === item.id ? value : null; // else it still belongs to the previous item
+    const closed = CLOSED.includes(item.status);
+    const state = item.worker ? sessionLabel(itemState(item)) : { text: "Sesi tidak berjalan", color: t.dim };
+    const status = closed ? `${phaseLabel(item)}, ${ago(item.updated_at)}` : `${state.text}, ${phaseLabel(item).toLowerCase()}`;
     let body = div().text_size(13).text_color(error ? t.blocked : t.muted).child(error ?? "Memuat...");
     if (detail) {
       body = this.tab === "summary" ? this.summary(item, detail)
@@ -124,8 +133,8 @@ export class WorkerDetail {
           .child(v_flex().flex_1().min_w(0).gap(4)
             .child(div().text_size(15).font_semibold().child(item.title))
             .child(h_flex().gap(8).items_center().text_size(12.5).text_color(t.muted)
-              .child(dot(state.color)).child(`${state.text}, ${phaseLabel(item).toLowerCase()}`)))
-          .child(button("nug-worker-board", "Semua", {}, (_e, cx) => this.side.showBoard(cx))))
+              .when(!closed, el => el.child(dot(state.color))).child(status)))
+          .child(this.actions(item)))
         .child(this.tabs(t)))
       // The id differs per tab and item, so each keeps its own scroll position.
       .child(v_flex().id(`nug-worker-${item.id}-${this.tab}`).flex_1().min_h(0).px(16).pt(16).pb(20)

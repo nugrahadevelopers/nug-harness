@@ -7,6 +7,9 @@ export const openInbox = (selected) =>
   openOverlay({ mod: "nug", props: { view: "inbox", selected }, kind: "dialog", width: 960, height: 640 });
 export const openCapture = () =>
   openOverlay({ mod: "nug", props: { view: "capture" }, kind: "dialog", width: 520 });
+// Sizes up to 1 are a share of the window.
+export const openKanban = () =>
+  openOverlay({ mod: "nug", props: { view: "kanban" }, kind: "dialog", width: 0.94, height: 0.9 });
 export const openTerminal = (terminal) => run("agent.focus", { terminal });
 
 const SESSION = {
@@ -29,7 +32,8 @@ export function itemState(item) {
 }
 
 const PHASE = { build: "Mengerjakan", ship: "Merilis" };
-export const phaseLabel = (item) => item.status === "queued" ? "Antre" : PHASE[item.phase];
+const STATUS = { queued: "Antre", done: "Selesai", dropped: "Dibatalkan" };
+export const phaseLabel = (item) => STATUS[item.status] ?? PHASE[item.phase];
 
 export function dot(color) {
   return div().size(8).flex_none().rounded(4).bg(color);

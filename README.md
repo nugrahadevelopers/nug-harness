@@ -75,6 +75,7 @@ Perintah ini menambah layout `nug` tanpa mengubah layout lain. Tampilkan dengan 
 | Kiri | Koordinator, worker, dan tab lain; klik untuk membuka |
 | Kanan, Board | Hal yang menunggu Anda, semua pekerjaan, dan sisa kuota |
 | Kanan, rincian worker | Muncul saat tab worker dibuka: Ringkas, Detail, dan Riwayat. Tombol **Semua** kembali ke Board |
+| Tombol Kanban | Semua pekerjaan dalam empat kolom, termasuk yang ditutup dalam 7 hari terakhir; klik kartu untuk rinciannya |
 | Tombol Inbox | Pertanyaan worker dan catatan Anda; klik satu pilihan untuk menjawab |
 | Tombol Catat | Menulis catatan cepat |
 

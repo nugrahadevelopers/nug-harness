@@ -98,6 +98,22 @@ class InboxTest(NugCase):
         self.assertEqual(board["quota"][0]["limits"][0]["remaining"], 0.5)
         self.assertEqual(board["coordinator"]["terminal"], "t1")
 
+    def test_board_lists_recently_closed_work(self):
+        for name in ("a", "b", "lama"):
+            self.nug("start", "app", "--item", name, "--task", "x")
+        self.nug("close", "a")
+        self.nug("drop", "b")
+        self.nug("close", "lama")
+        db = sqlite3.connect(self.home / "data/nug.db")
+        db.execute("UPDATE items SET updated_at = '2020-01-01T00:00:00+07:00' WHERE id = 'lama'")
+        db.commit()
+        db.close()
+        board = json.loads(self.nug("board"))
+        self.assertEqual((board["items"], [(item["id"], item["status"]) for item in board["closed"]]),
+                         ([], [("b", "dropped"), ("a", "done")]))
+        shown = json.loads(self.nug("show", "a", "--json"))
+        self.assertEqual((shown["worker"], shown["last_worker"]["agent"]), (None, "agy"))
+
     def test_board_skips_quota_saved_in_the_old_format(self):
         db = sqlite3.connect(self.home / "data/nug.db")
         db.execute("INSERT INTO usage_snapshots (owner, agent, quota, captured_at) VALUES ('w-a', 'agy', '{\"x\": {}}', 'x')")

@@ -4,10 +4,11 @@ import { props } from "herdr";
 import { Bar } from "./bar.js";
 import { Capture } from "./capture.js";
 import { Inbox } from "./inbox.js";
+import { Kanban } from "./kanban.js";
 import { Sessions } from "./sessions.js";
 import { Side } from "./side.js";
 
-const VIEWS = { bar: Bar, board: Side, capture: Capture, inbox: Inbox, sessions: Sessions };
+const VIEWS = { bar: Bar, board: Side, capture: Capture, inbox: Inbox, kanban: Kanban, sessions: Sessions };
 
 export default class Nug extends View {
   init(_props, cx) {
