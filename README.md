@@ -161,3 +161,7 @@ Contohnya ada di [adapters/agy](adapters/agy). Inti di `nug_harness/` tidak perl
 ```bash
 python3 -m unittest
 ```
+
+## Lisensi
+
+[MIT](LICENSE)
