@@ -5,6 +5,7 @@ import { Answers } from "./answer.js";
 import { CloseControl } from "./close.js";
 import { follow } from "./data.js";
 import { Details } from "./details.js";
+import { preview } from "./report.js";
 import { itemNote, turnOf, turns } from "./turns.js";
 import {
   age, agentIcon, button, dialogHead, iconButton, isClosed, itemLabel, liveAgent, openTerminal, phaseLabel, shorten, status, text,
@@ -55,14 +56,14 @@ export class Kanban {
   card(item, turn) {
     const t = theme();
     const closed = isClosed(item);
-    const note = closed ? (item.status === "dropped" ? "Dibatalkan" : item.last_report)
+    const note = closed ? (item.status === "dropped" ? "Dibatalkan" : preview(item.last_report ?? "", 90))
       : turn?.kind === "question" ? turn.title : turn?.kind === "permission" && turn.message ? `Meminta izin: ${turn.message}`
       : itemNote(this.board, item, turn);
     const time = closed ? item.updated_at : turn?.time ?? liveAgent(item.worker?.terminal)?.since ?? item.updated_at;
     const card = v_flex().id(`nug-card-${item.id}`).flex_none().gap(4).cursor_pointer()
       .on_click((_e, cx) => { this.details.select(item.id, cx); cx.notify(); })
       .child(text(item.title, "body", closed ? "muted" : "foreground").when(!closed, el => el.font_bold()))
-      .when(Boolean(note), el => el.child(text(shorten(note ?? "", closed ? 90 : 140), "small", turn ? "foreground" : closed ? "dim" : "muted")))
+      .when(Boolean(note), el => el.child(text(shorten(note ?? ""), "small", turn ? "foreground" : closed ? "dim" : "muted")))
       .child(h_flex().pt(4).gap(8).items_center()
         .when(!closed, el => el.child(status(turn ? "you" : itemLabel(item).kind)))
         .child(agentIcon(item.worker?.agent ?? item.agent))

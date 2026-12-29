@@ -158,6 +158,16 @@ class NugTest(NugCase):
         closed = json.loads(self.nug("board"))["closed"][0]
         self.assertEqual((closed["id"], closed["agent"]), ("a", "agy"))
 
+    def test_report_keeps_its_markdown_but_travels_as_one_line(self):
+        self.nug("coordinator", "start")
+        self.nug("start", "app", "--item", "a", "--task", "x")
+        self.nug("progress", "a", "beres", "--report", "Selesai.\r\n\n### Pengujian\n- `tes`\tlulus\x1b[2J", HC_TERMINAL_ID="t2")
+        self.assertEqual(self.item("a")["last_report"], "Selesai.\n\n### Pengujian\n- `tes`    lulus [2J")
+        self.assertEqual(self.hc["sent"][-1][1], "[Item a] Laporan: Selesai. ### Pengujian - `tes` lulus [2J")
+        self.assertIn("    ### Pengujian\n", self.nug("show", "a"))
+        self.nug("progress", "a", "beres", "--report", "Selesai.\\n\\n- satu", HC_TERMINAL_ID="t2")
+        self.assertEqual(self.item("a")["last_report"], "Selesai.\n\n- satu")
+
     def test_blocked_worker_keeps_its_question(self):
         self.nug("start", "app", "--item", "a", "--task", "x")
         self.nug("progress", "a", "mentok", "--decision", "A atau B?")
@@ -295,13 +305,18 @@ class GuardTest(unittest.TestCase):
                         "npm publish", "npm run deploy", "npm run deploy:prod", "vercel --prod", "npx prisma migrate dev",
                         "ssh server ls", "hc send t1 x", "herdr-app do tab.close", "docker push x",
                         f"{config.NUG_BIN} progress a x; git push", f"{config.NUG_BIN} progress a \"$(git push)\"",
-                        f"{config.NUG_BIN} progress a x\ngit push"):
+                        f"{config.NUG_BIN} progress a x\ngit push",
+                        f"{config.NUG_BIN} progress a --report 'x'\ngit push", f"{config.NUG_BIN} progress a 'x' && git push",
+                        f"{config.NUG_BIN} progress a x # '\ngit push #'", f"{config.NUG_BIN} progress a \\'; git push '",
+                        f"{config.NUG_BIN} progress a \"`git push`\"", f"{config.NUG_BIN} progress a 'x; git push",
+                        f"git push '{config.NUG_BIN}'"):
             self.assertIsNotNone(reason_to_ask(command), command)
 
     def test_allows(self):
         for command in ("git status", "git diff main", "git log --oneline", "npm test", "ls -la", "cat docs/deploy.md",
                         "gh pr view 3", "gh issue list",
-                        f"{config.NUG_BIN} progress a 'siap git push (3 file)' --decision 'Boleh git push?'"):
+                        f"{config.NUG_BIN} progress a 'siap git push (3 file)' --decision 'Boleh git push?'",
+                        f"{config.NUG_BIN} progress a beres --report 'Siap `git push`.\n\n### Pengujian\n- $HOME; aman (3 tes)'"):
             self.assertIsNone(reason_to_ask(command), command)
 
     def hook(self, stdin):

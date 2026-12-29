@@ -32,14 +32,31 @@ def reason_to_ask(command: str) -> str | None:
 
 def _is_plain_nug(command: str) -> bool:
     """A single nug call: its quoted text may mention 'git push' without running it."""
-    if any(mark in command for mark in ("`", "$", "\n", "\r")):
+    if not _is_single_command(command):
         return False
-    lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
-    lexer.whitespace_split = True
     try:
-        tokens = list(lexer)
+        return shlex.split(command)[:1] == [str(config.NUG_BIN)]
     except ValueError:
         return False
-    # shlex drops quotes, so an operator inside quotes also lands here; asking is the safe side.
-    has_operator = any(token and set(token) <= set("();<>|&") for token in tokens)
-    return bool(tokens) and tokens[0] == str(config.NUG_BIN) and not has_operator
+
+
+def _is_single_command(command: str) -> bool:
+    """No operator, expansion or second line outside quotes. Single quotes keep everything literal.
+
+    "#" counts too: quotes inside a comment would hide the lines after it.
+    """
+    quote, escaped = None, False
+    for char in command.strip():
+        if escaped:
+            escaped = False
+        elif quote == "'":
+            quote = None if char == "'" else quote
+        elif char == "\\":
+            escaped = True
+        elif char in "`$" or (quote is None and char in ";&|<>()#\n\r"):
+            return False
+        elif char == quote:
+            quote = None
+        elif quote is None and char in "'\"":
+            quote = char
+    return quote is None and not escaped

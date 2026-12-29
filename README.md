@@ -83,7 +83,7 @@ Warna kuning hanya berarti giliran Anda. Yang masuk ke Giliran Anda:
 
 - **Pertanyaan worker.** Jawabannya dikirim ke koordinator, lalu diteruskan ke worker.
 - **Permintaan izin.** Tetap dijawab di tab worker; **Buka tab untuk menjawab** membawa Anda ke sana.
-- **Laporan selesai.** Hilang setelah pekerjaannya ditutup atau worker diberi pesan baru.
+- **Laporan selesai.** Ditulis worker sebagai markdown dan ditampilkan rapi, lengkap dengan daftar, tabel, dan kode. Hilang setelah pekerjaannya ditutup atau worker diberi pesan baru.
 - **Catatan Anda**, setelah waktunya tiba.
 
 Pekerjaan bisa ditutup dengan dua cara. Lewat koordinator, ia merangkum laporan lalu meminta persetujuan Anda. Lewat tombol **Tutup pekerjaan** atau **Batalkan** di panel, `nug` menutupnya langsung setelah Anda konfirmasi, tanpa memakai token.

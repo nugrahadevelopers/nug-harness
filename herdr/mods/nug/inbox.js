@@ -5,6 +5,7 @@ import { closeOverlay, props, theme } from "herdr";
 import { Answers } from "./answer.js";
 import { CloseControl } from "./close.js";
 import { answerText, closeEntry, follow, openLink } from "./data.js";
+import { report } from "./report.js";
 import { turns } from "./turns.js";
 import { age, agentIcon, ago, button, dialogHead, iconButton, labelled, mono, openCapture, openTerminal, status, text } from "./ui.js";
 
@@ -109,7 +110,7 @@ export class Inbox {
 
   body(turn) {
     if (turn.entry) return this.entryBody(turn.entry);
-    if (turn.kind === "report") return text(turn.item.last_report ?? "", "body");
+    if (turn.kind === "report") return report(`nug-report-${turn.item.id}`, turn.item.last_report ?? "");
     return v_flex().gap(12)
       .when(Boolean(turn.message), el => el.child(div().px(12).py(8).rounded(4).bg(theme().background).child(mono(turn.message))))
       .child(text(turn.kind === "permission" ? "Izin hanya bisa dijawab di tab-nya, supaya Anda melihat seluruh permintaannya."

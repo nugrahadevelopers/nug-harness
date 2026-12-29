@@ -2,8 +2,9 @@ import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { theme } from "herdr";
 import { AGENT_ICONS } from "./config.js";
+import { preview } from "./report.js";
 import { turns } from "./turns.js";
-import { ago, button, heading, icon, mono, openInbox, shorten, status, text } from "./ui.js";
+import { ago, button, heading, icon, mono, openInbox, status, text } from "./ui.js";
 
 const RECENT = 5;
 const UNREADABLE = "Data nug tidak terbaca";
@@ -47,7 +48,7 @@ export class Board {
         .child(h_flex().child(button(`nug-reply-${turn.key}`, turn.kind === "todo" ? "Buka catatan" : "Tulis jawaban sendiri",
           { kind: "quiet" }, () => openInbox(turn.key))));
     } else if (turn.kind === "report") {
-      card = this.card(turn, text(`Laporan, ${ago(turn.time)}`, "small", "muted"), text(shorten(turn.item.last_report ?? "", 180), "small", "muted"))
+      card = this.card(turn, text(`Laporan, ${ago(turn.time)}`, "small", "muted"), text(preview(turn.item.last_report ?? "", 180), "small", "muted"))
         .child(closing.isAsking(turn.item) ? closing.confirmation(turn.item) : h_flex().gap(12)
           .child(closing.closeButton(turn.item, "card"))
           .child(button(`nug-read-${turn.key}`, "Baca laporan", { kind: "quiet" }, () => openInbox(turn.key))));

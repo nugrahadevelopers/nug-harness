@@ -281,7 +281,7 @@ def resume(settings: dict, item_id: str, model: str | None) -> dict:
                              previous["branch"], cwd)
         db.execute("UPDATE workers SET base_branch = ?, session_id = ? WHERE id = ?",
                    (previous["base_branch"], previous["session_id"], worker_id))
-        history = [event["detail"] for event in db.execute(
+        history = [terminal.one_line(event["detail"]) for event in db.execute(
             "SELECT detail FROM events WHERE item_id = ? AND type IN ('progress', 'report', 'message')"
             " ORDER BY id DESC LIMIT 10", (item_id,))]
     try:
@@ -364,8 +364,8 @@ def _tidy(worker) -> dict:
 def progress(settings: dict, item_id: str, text: str, phase: str | None, next_step: str | None,
              decision: str | None, options: list, report: str | None, status: str | None) -> str | None:
     """Record a step. Returns a warning when the coordinator could not be told."""
-    text, next_step, decision, report = (
-        terminal.one_line(value) if value else None for value in (text, next_step, decision, report))
+    text, next_step, decision = (terminal.one_line(value) if value else None for value in (text, next_step, decision))
+    report = terminal.markdown(report) if report else None
     if not text:
         raise NugError("Isi progress kosong.")
     options = [terminal.one_line(option) for option in options]
@@ -414,7 +414,7 @@ def _learn_session(db, worker) -> None:
 def _notify_coordinator(settings: dict, item_id: str, decision: str | None, report: str | None) -> str | None:
     parts = [f"[Item {item_id}]"]
     if report:
-        parts.append(f"Laporan: {report}")
+        parts.append(f"Laporan: {terminal.one_line(report)}")
     if decision:
         parts.append(f"Butuh putusan: {decision}")
     try:

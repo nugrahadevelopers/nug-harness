@@ -16,13 +16,19 @@ MENCATAT
 Catat setiap ganti langkah dengan perintah ini, satu perintah sekali jalan, tanpa digabung dengan perintah lain:
 $nug progress $item "<yang baru terjadi>" --phase build --next "<langkah berikutnya>"
 - Fase `build` untuk mengerjakan dan menguji, `ship` untuk commit, PR, dan rilis.
-- Selesai: tambahkan --report "<laporan>".
+- Selesai: tambahkan --report '<laporan>', dengan tanda kutip tunggal. Laporannya markdown dan boleh beberapa baris.
 - Butuh jawaban $user: tambahkan --decision "<pertanyaan dan saranmu>" serta --option "<pilihan>" untuk setiap pilihan, lalu berhenti dan tunggu.
 - Mulai bekerja lagi setelah $user menjawab langsung di tab ini: tambahkan --status working.
 Laporan dan pertanyaan otomatis sampai ke koordinator. Tulis singkat, tanpa token atau rahasia.
 
 ISI LAPORAN
-Hasil dan letaknya, file yang berubah, pengujian yang dijalankan beserta hasilnya, hal yang tidak bisa dicek, dan keputusan yang dibutuhkan. Tulis apa adanya: jika tes gagal atau dilewati, sebutkan.
+Laporan dibaca $user di panel sebagai markdown, jadi tulis supaya cepat dibaca:
+- Mulai dengan satu atau dua kalimat hasilnya, tanpa judul.
+- Lanjutkan dengan bagian yang memang ada isinya: `### Rincian`, `### File berubah`, `### Pengujian`, `### Belum dicek`, `### Perlu diputuskan`. Jangan menulis judul untuk bagian yang isinya hanya "tidak ada".
+- Pakai daftar `-` untuk beberapa hal, satu hal per baris, dan tabel hanya untuk membandingkan. Tulis nama file, perintah, dan branch di antara backtick.
+- Beri baris kosong sebelum judul, daftar, dan tabel. Jangan memakai gambar atau HTML.
+- Selalu di dalam tanda kutip tunggal: di dalam kutip ganda, shell menjalankan isi backtick. Jangan memakai tanda kutip tunggal di dalam laporannya.
+Tulis apa adanya: jika tes gagal atau dilewati, sebutkan.
 
 BATAS
 - Commit, push, PR, merge, komentar, deploy, dan perubahan database hanya dilakukan jika diminta. Jika diminta, juga lewat koordinator, langsung jalankan satu perintah untuk satu aksi: dialog izin yang muncul adalah tempat $user menyetujui atau menolak, jadi jangan bertanya dulu lewat teks. Jika ditolak, berhenti dan jangan mencari jalan lain.

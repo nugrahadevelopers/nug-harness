@@ -22,6 +22,14 @@ def one_line(text: str) -> str:
     return re.sub(r" {2,}", " ", CONTROL_CHARACTERS.sub(" ", text)).strip()
 
 
+def markdown(text: str) -> str:
+    """Keep the lines of a report. For storing and showing only: what is sent goes through one_line."""
+    lines = text.replace("\r\n", "\n").split("\n")
+    if len(lines) == 1:
+        lines = text.split("\\n")  # written on one line, with \n where a new one starts
+    return "\n".join(CONTROL_CHARACTERS.sub(" ", line.replace("\t", "    ")).rstrip() for line in lines).strip()
+
+
 def _hc(*args: str, timeout: int = 30) -> dict:
     if shutil.which("hc") is None:
         raise NugError("Perintah 'hc' tidak ditemukan. Pasang Herdr dulu.")

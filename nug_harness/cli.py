@@ -2,6 +2,7 @@
 import argparse
 import json
 import sys
+import textwrap
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -311,7 +312,7 @@ def run_show(args) -> None:
         view = _item_view(db, item, live)
         last = store.last_worker(db, args.item)
         view["events"] = [dict(row) for row in db.execute(
-            "SELECT type, detail, created_at FROM events WHERE item_id = ? ORDER BY id", (args.item,))]
+            "SELECT id, type, detail, created_at FROM events WHERE item_id = ? ORDER BY id", (args.item,))]
     if args.json:
         saved = git.summary(Path(last["cwd"])) if last else None
         print(json.dumps({**view, "brief": item["brief"], "git": saved,
@@ -329,10 +330,10 @@ def run_show(args) -> None:
     cost = f"${recent['cost_usd']:.2f}" if recent and recent["cost_usd"] is not None else "tidak tersedia"
     print(f"  Konteks: {context} | Biaya: {cost}")
     if view["last_report"]:
-        print(f"  Laporan terakhir: {view['last_report']}")
+        print("  Laporan terakhir:\n" + textwrap.indent(view["last_report"], "    "))
     print("  Riwayat:")
     for event in view["events"]:
-        print(f"    {event['created_at'][5:16].replace('T', ' ')}  {event['type']:<11} {event['detail']}")
+        print(f"    {event['created_at'][5:16].replace('T', ' ')}  {event['type']:<11} {terminal.one_line(event['detail'])}")
 
 
 def run_board(args) -> None:

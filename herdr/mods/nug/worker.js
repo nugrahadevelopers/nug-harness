@@ -3,6 +3,7 @@ import { h_flex, v_flex } from "gpui-base";
 import { theme } from "herdr";
 import { questionCard } from "./board.js";
 import { openFolder } from "./data.js";
+import { report } from "./report.js";
 import { itemNote, turnOf, turns } from "./turns.js";
 import { ago, button, icon, isClosed, itemLabel, labelled, meter, mono, phaseLabel, status, text, when } from "./ui.js";
 
@@ -63,7 +64,7 @@ export class WorkerDetail {
     return v_flex().gap(16).children(list.map(event => v_flex().gap(4)
       .child(h_flex().gap(8).child(text(EVENT[event.type] ?? event.type, "note", EVENT_COLOR[event.type] ?? "muted").font_bold())
         .child(text(when(event.created_at), "note", "dim")))
-      .child(text(event.detail))));
+      .child(event.type === "report" ? report(`nug-event-${event.id}`, event.detail, 13) : text(event.detail))));
   }
 
   summary(item, detail, turn) {
@@ -72,7 +73,7 @@ export class WorkerDetail {
     const steps = detail.events.filter(event => event.type === "progress").reverse().slice(0, RECENT_STEPS);
     return v_flex().gap(20)
       .when(Boolean(turn?.entry), el => el.child(questionCard(turn, this.source.answers, `Ditanyakan ${ago(turn.time)}`)))
-      .when(Boolean(detail.last_report), el => el.child(labelled("Laporan terakhir", text(detail.last_report))))
+      .when(Boolean(detail.last_report), el => el.child(labelled("Laporan terakhir", report(`nug-last-report-${item.id}`, detail.last_report, 13))))
       .when(Boolean(detail.next_step) && !isClosed(item), el => el.child(labelled("Langkah berikutnya", text(detail.next_step))))
       .child(this.facts([
         ["Agent", detail.last_worker && `${detail.last_worker.agent}, ${detail.last_worker.model ?? "model bawaan"}`],
