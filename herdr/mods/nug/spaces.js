@@ -1,7 +1,7 @@
 // Spaces: the switcher under the sessions, and the windows to make, rename, extend and remove one.
 import { div } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input } from "gpui-base";
-import { closeOverlay, notify, openOverlay, pickFolder, props, run, spaces, theme } from "herdr";
+import { checking, closeOverlay, nextCommand, notify, openOverlay, pickFolder, props, run, spaces, theme } from "herdr";
 import {
   addProject, addSpace, checkRemoval, currentSpace, enterSpace, follow, removeSpace, renameSpace, startCoordinator, stopCoordinator,
 } from "./data.js";
@@ -15,6 +15,31 @@ const openMenu = () => openOverlay({ mod: "nug", props: { view: "space-menu" }, 
 
 const shown = () => spaces().find(one => one.active) ?? null;
 const reason = (error) => String(error?.message ?? error);
+
+// ---------- shortcuts ----------
+
+const REPEAT = 3000; // pressing the same number again says nothing new
+
+// "nug panel install" sends the space shortcuts here, because Herdr's own message
+// for a space that does not exist is not meant for people.
+export function followShortcuts(cx) {
+  if (checking()) return;
+  let last = { number: 0, time: 0 };
+  cx.spawn(async () => {
+    for (;;) {
+      const number = Number(/^space-(\d)$/.exec(await nextCommand())?.[1]);
+      if (!number) continue;
+      const open = spaces();
+      if (open[number - 1]) {
+        run("space.select", { id: open[number - 1].id });
+      } else if (last.number !== number || Date.now() - last.time > REPEAT) {
+        last = { number, time: Date.now() };
+        notify({ title: `Space ${number} belum ada`, level: "warning",
+          body: `Baru ada ${open.length} space. Tambah dengan tombol + di kiri bawah.` });
+      }
+    }
+  });
+}
 
 // ---------- in the session list ----------
 

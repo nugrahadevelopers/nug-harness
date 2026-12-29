@@ -136,6 +136,18 @@ class PanelTest(NugCase):
             self.assertTrue((app / "mods/nug/icons" / icon).exists(), icon)
         (app / "layouts/nug.json").write_text("{}")
         self.assertIn("nug.json.old", self.nug("panel", "install", HERDR_APP_HOME=str(app)))
+        self.assertFalse((app / "keys.json").exists())
+        keys = {"global": {"ctrl-1": "space.select:1", "alt-2": "space.select:2", "cmd-1": "tab.select:1",
+                           "f3": {"command": "layout.resize"}}, "terminal": {"alt-left": "send:\u001bb"}, "layout:nug": {"alt-2": "terminal"}}
+        (app / "keys.json").write_text(json.dumps(keys))
+        for _ in range(2):
+            self.nug("panel", "install", HERDR_APP_HOME=str(app))
+            self.assertEqual(json.loads((app / "keys.json").read_text()),
+                             {**keys, "layout:nug": {"alt-2": "terminal", "ctrl-1": "nug.space-1"}})
+        self.assertEqual(json.loads((app / "keys.json.old").read_text()), keys)
+        (app / "keys.json").write_text("{rusak")
+        self.assertIn("pintasan space memakai bawaan", self.nug("panel", "install", HERDR_APP_HOME=str(app)))
+        self.assertEqual((app / "keys.json").read_text(), "{rusak")
         (app / "mods/nug/mod.json").write_text('{"title": "lain"}')
         self.assertIn("bukan milik", self.nug("panel", "install", fails=True, HERDR_APP_HOME=str(app)))
 

@@ -3,7 +3,7 @@ import { h_flex, v_flex } from "gpui-base";
 import { agents, setAgentOrder, spaces, run, theme } from "herdr";
 import { follow } from "./data.js";
 import { quotaSummary } from "./quota.js";
-import { CoordinatorButton, openNewSpace, spaceSwitcher, spaceTitle } from "./spaces.js";
+import { CoordinatorButton, followShortcuts, openNewSpace, spaceSwitcher, spaceTitle } from "./spaces.js";
 import { itemNote, turnOf, turns } from "./turns.js";
 import { age, agentIcon, button, icon, itemLabel, liveAgent, openCapture, openTerminal, sessionLabel, status, text } from "./ui.js";
 
@@ -11,6 +11,7 @@ export class Sessions {
   constructor(cx) {
     this.starter = new CoordinatorButton();
     follow(this, cx);
+    followShortcuts(cx);
   }
 
   row(id, { title, note, kind, agent, time, active }, action) {

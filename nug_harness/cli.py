@@ -338,6 +338,8 @@ def run_panel(args) -> None:
     print(f"Panel terpasang: {result['layout']}")
     if result["backup"]:
         print(f"Layout sebelumnya disimpan: {result['backup']}")
+    if result["keys"]:
+        print(f"Catatan: {result['keys']}.")
     print("Tampilkan dengan Cmd+Shift+L di Herdr, atau: herdr-app do layout.switch --name nug")
 
 

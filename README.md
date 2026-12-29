@@ -68,7 +68,7 @@ Saat pertama kali membuka sebuah folder, `agy` bertanya apakah folder itu diperc
 nug panel install
 ```
 
-Perintah ini menambah layout `nug` tanpa mengubah layout lain. Tampilkan dengan `Cmd+Shift+L`, dan tekan lagi untuk kembali ke layout lama. Jalankan ulang perintahnya setelah nug-harness diperbarui.
+Perintah ini menambah layout `nug` tanpa mengubah layout lain. Di `keys.json`, ia hanya menambah bagian `layout:nug` untuk pintasan space; pintasan lain tidak berubah, dan salinan aslinya disimpan sebagai `keys.json.old`. Setelah itu Herdr menganggap file ini milik Anda, jadi pintasan bawaan yang baru dari pembaruan Herdr perlu ditambahkan sendiri. Tampilkan dengan `Cmd+Shift+L`, dan tekan lagi untuk kembali ke layout lama. Jalankan ulang perintahnya setelah nug-harness diperbarui.
 
 | Bagian | Isi |
 |---|---|

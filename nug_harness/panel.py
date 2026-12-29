@@ -1,6 +1,10 @@
-"""Installs the Herdr layout and mod. Only files named "nug" are ever touched."""
+"""Installs the Herdr layout and mod.
+
+Only files named "nug" are written, plus one section of its own in keys.json.
+"""
 import json
 import os
+import re
 import shutil
 from pathlib import Path
 
@@ -41,9 +45,34 @@ def install() -> dict:
         backup = layout.with_name("nug.json.old")
         shutil.copyfile(layout, backup)
     config.write_atomic(layout, wanted)
+    keys = _bind_spaces(target / "keys.json")
     # The panel watches this folder; it must exist before the first change.
     (config.root() / "signal").mkdir(parents=True, exist_ok=True)
-    return {"mod": mod, "layout": layout, "backup": backup}
+    return {"mod": mod, "layout": layout, "backup": backup, "keys": keys}
+
+
+def _bind_spaces(path: Path) -> str | None:
+    """While the nug layout shows, its panel answers the keys that select a space.
+
+    Everything already in the file stays as it is. Returns why nothing was bound.
+    """
+    if not path.exists():
+        return None  # Herdr writes it when it opens for the first time
+    text = path.read_text()
+    try:
+        keys = json.loads(text)
+        section = keys.get("layout:nug", {})
+        wanted = {key: f"nug.space-{match[1]}" for key, action in keys.get("global", {}).items()
+                  if isinstance(action, str) and (match := re.fullmatch(r"space\.select:(\d)", action))}
+    except (ValueError, AttributeError):
+        return f"{path} tidak bisa dibaca, jadi pintasan space memakai bawaan Herdr"
+    missing = {key: action for key, action in wanted.items() if key not in section}
+    if missing:
+        backup = path.with_name("keys.json.old")
+        if not backup.exists():
+            backup.write_text(text)
+        config.write_atomic(path, json.dumps({**keys, "layout:nug": {**section, **missing}}, indent=2) + "\n")
+    return None
 
 
 def _is_ours(mod: Path) -> bool:
