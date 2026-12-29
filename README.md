@@ -78,6 +78,7 @@ Perintah ini menambah layout `nug` tanpa mengubah layout lain. Di `keys.json`, i
 | Tombol Giliran Anda | Daftar yang sama dalam jendela besar, dengan konteks, tautan, dan kolom jawaban sendiri |
 | Tombol Kanban | Semua pekerjaan dalam empat kolom, termasuk yang ditutup dalam 7 hari terakhir; klik kartu untuk rinciannya |
 | Tombol Commit | Grafik riwayat git setiap proyek terdaftar: branch, merge, yang belum di-commit, dan yang belum di-push. Klik commit untuk melihat pesan, file, dan pekerjaan yang berjalan saat itu |
+| Tombol File | Tab berisi file proyek dan editor teks |
 | Catat sesuatu | Menulis catatan cepat dan memilih kapan muncul |
 
 Warna kuning hanya berarti giliran Anda. Yang masuk ke Giliran Anda:
@@ -92,6 +93,19 @@ Layar Commit hanya untuk melihat. **Ambil terbaru** menjalankan `git fetch`, jad
 Pekerjaan bisa ditutup dengan dua cara. Lewat koordinator, ia merangkum laporan lalu meminta persetujuan Anda. Lewat tombol **Tutup pekerjaan** atau **Batalkan** di panel, `nug` menutupnya langsung setelah Anda konfirmasi, tanpa memakai token.
 
 Catatan yang diakhiri waktu akan ditunda, misalnya `balas Andi besok 9`, `cek server 2j`, `kirim laporan jumat`, atau `telepon bank nanti sore`.
+
+## File
+
+Tombol **File** membuka satu tab per space: pohon file di kiri, editor di kanan. Klik lagi saat tab itu tampil untuk menutupnya; file yang terbuka dan ketikan yang belum disimpan kembali saat dibuka lagi.
+
+- **Pohon file** menandai file yang baru atau diubah menurut git. Klik kanan untuk file baru, folder baru, ganti nama, salin path, dan Trash. File tidak pernah dihapus langsung.
+- **Pencarian** nama file atau isi semua file. File yang diabaikan git tidak ikut dicari.
+- **Editor** mewarnai JavaScript, Python, SQL, PHP, JSON, YAML, CSS, HTML, shell, dan Markdown; TypeScript sebagian. Simpan dengan `Cmd+S`. Pewarnaan dimatikan saat file di atas 40 KB mulai diedit, supaya mengetik tetap lancar, dan sejak awal untuk file di atas 200 KB. File di atas 1 MB, gambar, dan PDF dibuka dengan aplikasi lain.
+- **Tanda di samping baris** menunjukkan yang berbeda dari commit terakhir: hijau untuk baris baru, biru untuk yang diubah, merah untuk yang dihapus. Klik tandanya untuk melihat sebelum dan sesudahnya, atau mengembalikannya.
+- **Jika file berubah di tempat lain** saat Anda mengeditnya, misalnya oleh worker, Anda memilih versi yang dipakai. Tidak ada yang tertimpa diam-diam.
+- **Ketikan yang belum disimpan** disimpan sebagai draf di `~/.nug-harness/drafts` dan kembali saat tab dibuka lagi, selama jumlahnya di bawah sekitar 800 KB.
+
+Tidak ada autocomplete, tanda kesalahan, atau lompat ke definisi. Untuk itu ada tombol **Buka di Zed**, yang langsung menuju baris yang sama. Yang dipakai adalah editor pertama yang ditemukan dari Zed, VS Code, Cursor, dan Sublime Text; ganti dengan `"editor": "<perintah>"` di `settings.json`.
 
 ## Space
 

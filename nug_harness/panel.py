@@ -47,7 +47,8 @@ def install() -> dict:
     config.write_atomic(layout, wanted)
     keys = _bind_spaces(target / "keys.json")
     # The panel watches this folder; it must exist before the first change.
-    (config.root() / "signal").mkdir(parents=True, exist_ok=True)
+    for name in ("signal", "drafts"):
+        (config.root() / name).mkdir(parents=True, exist_ok=True)
     return {"mod": mod, "layout": layout, "backup": backup, "keys": keys}
 
 

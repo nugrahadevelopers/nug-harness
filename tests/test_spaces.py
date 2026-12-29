@@ -48,8 +48,8 @@ class SpacesTest(NugCase):
         self.assertNotIn("laporan-gaji", self.nug("projects", NUG_SPACE="nug"))
         self.assertIn("space-nya sendiri", self.nug("--space", "Kantor", "list", fails=True, NUG_SPACE="nug"))
         self.assertIn("space-nya sendiri", self.nug("--space", "nug", "list", fails=True, NUG_SPACE="s2"))
-        for command in (("boards",), ("space", "list"), ("space", "add", "x")):
-            self.assertIn("hanya diatur oleh pengguna", self.nug(*command, fails=True, NUG_SPACE="s2"))
+        for command in (("boards",), ("space", "list"), ("space", "add", "x"), ("file", "list", "app")):
+            self.assertIn("hanya untuk pengguna", self.nug(*command, fails=True, NUG_SPACE="s2"))
         self.assertIn("tidak valid", self.nug("list", fails=True, NUG_SPACE="../.."))
         self.assertIn("NUG_SPACE=s2", self.run_of("--space", "s2", "coordinator", "start"))
         self.assertIn("NUG_SPACE=nug", self.run_of("coordinator", "start"))

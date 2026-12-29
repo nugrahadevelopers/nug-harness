@@ -2,6 +2,7 @@ import { div } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { focused, run, setBadge, spaces, theme } from "herdr";
 import { follow } from "./data.js";
+import { filesTab, toggleFiles } from "./files.js";
 import { turns } from "./turns.js";
 import { agentIcon, icon, iconButton, liveAgent, openCommits, openInbox, openKanban, sessionLabel, text } from "./ui.js";
 
@@ -28,11 +29,11 @@ export class Bar {
     return { title: space?.tabs.find(tab => tab.active)?.name ?? "Belum ada tab" };
   }
 
-  link(id, name, label, action) {
+  link(id, name, label, action, on = false) {
     const t = theme();
     return h_flex().id(id).h(32).pl(8).pr(12).gap(8).flex_none().items_center().rounded(8).cursor_pointer()
-      .hover(s => s.bg(t.hover)).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(action)
-      .child(icon(name)).child(text(label));
+      .bg(on ? t.selected : t.chrome).hover(s => s.bg(on ? t.selected : t.hover)).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(action)
+      .child(icon(name, 16, on ? "foreground" : "muted")).child(text(label).when(on, el => el.font_bold()));
   }
 
   render() {
@@ -51,7 +52,8 @@ export class Bar {
           .child(icon("inbox", 16, "accent_foreground")).child(text(`${waiting} giliran Anda`, "small", "accent_foreground").font_bold())
         : this.link("nug-turns", "inbox", "Giliran Anda", () => openInbox()))
         .child(this.link("nug-kanban", "kanban", "Kanban", openKanban))
-        .child(this.link("nug-commits", "commit", "Commit", () => openCommits(project))))
+        .child(this.link("nug-commits", "commit", "Commit", () => openCommits(project)))
+        .child(this.link("nug-files", "file", "File", () => toggleFiles(project), Boolean(filesTab()?.active))))
       .child(iconButton("nug-toggle-board", "panel", "Tampilkan atau sembunyikan panel", () => run("layout.toggle", { id: "nug-board" })));
   }
 }

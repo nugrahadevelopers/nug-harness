@@ -4,7 +4,7 @@ import { NUG, NUG_HOME } from "./config.js";
 
 const SAFETY_REFRESH = 30000; // snoozed notes come back without any file changing
 const SPACE_CHECK = 200; // Herdr has no event for a space change
-const root = () => NUG_HOME ?? `${home()}/.nug-harness`;
+export const root = () => NUG_HOME ?? `${home()}/.nug-harness`;
 
 // What the last read said about every space. Plain data, so each copy of the panel keeps its own.
 let known = [];
@@ -87,6 +87,16 @@ export function follow(view, cx, afterwards) {
       await refresh(cx);
     }
   });
+}
+
+// ---------- files ----------
+
+// options: flags; names: everything the person wrote, which may start with a dash.
+export const fileCommand = (space, action, options, ...names) => call(["file", action, ...options, "--", ...names], space);
+export const readFiles = async (...args) => JSON.parse(await fileCommand(...args));
+
+export function openWithSystem(path, reveal = false) {
+  exec("open", reveal ? ["-R", path] : [path]);
 }
 
 // ---------- spaces ----------

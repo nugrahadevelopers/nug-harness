@@ -2,6 +2,7 @@ import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { agents, setAgentOrder, spaces, run, theme } from "herdr";
 import { follow } from "./data.js";
+import { isFilesTab } from "./files.js";
 import { quotaSummary } from "./quota.js";
 import { CoordinatorButton, followShortcuts, openNewSpace, spaceSwitcher, spaceTitle } from "./spaces.js";
 import { itemNote, turnOf, turns } from "./turns.js";
@@ -92,7 +93,7 @@ export class Sessions {
           const active = space.active && tab.active;
           return h_flex().id(`nug-tab-${tab.id}`).px(12).py(8).gap(12).items_center().rounded(8).cursor_pointer()
             .bg(active ? t.selected : t.chrome).hover(s => s.bg(active ? t.selected : t.hover))
-            .on_click(() => run("tab.select", { id: tab.id })).child(icon("terminal", 14, "dim"))
+            .on_click(() => run("tab.select", { id: tab.id })).child(icon(isFilesTab(tab.id) ? "file" : "terminal", 14, active ? "foreground" : "dim"))
             .child(text(tab.named ? tab.name : `${space.name}, tab ${tab.index}`, "body", "muted").flex_1().min_w(0).truncate());
         }))
         .when(this.foreign, el => el.child(this.invitation())))

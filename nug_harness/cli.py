@@ -7,7 +7,7 @@ import textwrap
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from . import config, git, history, inbox, models, panel, spaces, store, terminal, usage, workers
+from . import config, files, git, history, inbox, models, panel, spaces, store, terminal, usage, workers
 from .errors import NugError
 
 # How much finished work the panel shows; "nug list --all" has the rest.
@@ -74,6 +74,25 @@ def build_parser() -> argparse.ArgumentParser:
     which.add_argument("--hash")
     which.add_argument("--folder")
     add("fetch", run_fetch, "ambil keadaan terbaru dari remote; branch dan file Anda tidak berubah").add_argument("project")
+
+    entries = add("file", None, "file satu proyek (dipakai panel)").add_subparsers(dest="action", required=True, metavar="aksi")
+
+    def add_file(name, handler, summary, *arguments):
+        sub = entries.add_parser(name, help=summary, description=summary)
+        sub.set_defaults(handler=handler)
+        sub.add_argument("target", help="nama proyek, atau @item untuk folder worker-nya")
+        for argument in arguments:
+            sub.add_argument(argument)
+        return sub
+
+    add_file("list", run_file_list, "isi folder dan tanda git, sebagai JSON").add_argument("--folder", action="append", default=[])
+    add_file("find", run_file_find, "cari nama file, sebagai JSON", "query")
+    add_file("search", run_file_search, "cari isi file, sebagai JSON", "query")
+    add_file("original", run_file_original, "isi file di commit terakhir, sebagai JSON", "path")
+    add_file("create", run_file_create, "buat file atau folder", "path").add_argument("--dir", action="store_true")
+    add_file("rename", run_file_rename, "ganti nama atau pindahkan", "path", "new")
+    add_file("trash", run_file_trash, "pindahkan ke Trash", "path")
+    add_file("open", run_file_open, "buka di editor lain", "path").add_argument("--line", type=int)
 
     sub = add("models", run_models, "daftar model dan model bawaan")
     sub.add_argument("--agent")
@@ -169,8 +188,8 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-# Only for the user: an agent works in its own space.
-USER_COMMANDS = {"space", "boards"}
+# Only for the user: an agent works in its own space, and with its own tools on files.
+USER_COMMANDS = {"space", "boards", "file"}
 WORKER_COMMANDS = {"progress", "show", "list", "projects", "models", "statusline"}
 
 
@@ -190,7 +209,7 @@ def main(argv=None) -> int:
 def _choose_space(args) -> str:
     own = os.environ.get("NUG_SPACE")  # set in every terminal that nug starts
     if own and args.command in USER_COMMANDS:
-        raise NugError("Space hanya diatur oleh pengguna.")
+        raise NugError(f"Perintah '{args.command}' hanya untuk pengguna.")
     chosen = spaces.find(args.space) if args.space else None
     if own and chosen and chosen != own:
         raise NugError("Sesi ini hanya boleh memakai space-nya sendiri.")
@@ -349,6 +368,45 @@ def _project_folder(name: str) -> Path:
     if not folder.is_dir():
         raise NugError(f"Folder {folder} tidak ditemukan. Periksa path proyek '{name}' di {config.settings_path()}.")
     return folder
+
+
+def _files_root(args) -> Path:
+    return files.root_of(config.load_settings(), args.target)
+
+
+def run_file_list(args) -> None:
+    settings = config.load_settings()
+    print(json.dumps(files.listing(files.root_of(settings, args.target), args.folder, settings), ensure_ascii=False))
+
+
+def run_file_find(args) -> None:
+    print(json.dumps(files.find(_files_root(args), args.query), ensure_ascii=False))
+
+
+def run_file_search(args) -> None:
+    print(json.dumps(files.search(_files_root(args), args.query), ensure_ascii=False))
+
+
+def run_file_original(args) -> None:
+    print(json.dumps(files.original(_files_root(args), args.path), ensure_ascii=False))
+
+
+def run_file_create(args) -> None:
+    print(files.create(_files_root(args), args.path, args.dir))
+
+
+def run_file_rename(args) -> None:
+    print(files.rename(_files_root(args), args.path, args.new))
+
+
+def run_file_trash(args) -> None:
+    files.trash(_files_root(args), args.path)
+    print(f"{args.path} dipindahkan ke Trash.")
+
+
+def run_file_open(args) -> None:
+    settings = config.load_settings()
+    print(f"Dibuka dengan {files.open_outside(files.root_of(settings, args.target), args.path, settings, args.line)}.")
 
 
 def run_panel(args) -> None:

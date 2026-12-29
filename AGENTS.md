@@ -14,6 +14,8 @@
 - Perubahan pada `guard.py` atau pengaturan izin di adapter wajib disertai tes.
 - Jalankan `python3 -m unittest` sebelum menyatakan selesai. Untuk mencoba tanpa menyentuh data asli, isi `NUG_HOME` dengan folder sementara.
 - Panel (`herdr/mods/nug/`) hanya menampilkan dan memanggil `nug`; logika tetap di Python. Panel ditulis dengan GPUI, bukan HTML. Periksa dengan `herdr-app check herdr/mods/nug`.
+- Pengecualiannya hanya isi file di tab File: dibaca dan disimpan lewat `readTextFile` dan `writeTextFile` milik Herdr, selalu dengan isi yang diharapkan, supaya perubahan worker tidak tertimpa. Operasi file lain lewat `files.py`, yang menolak path di luar proyek dan hanya menghapus lewat Trash.
+- Editor file digambar setinggi seluruh isinya dan digulir oleh `marks.js`, karena Herdr tidak memberi tahu posisi gulir editornya. Jangan membiarkan editor menggulir sendiri; tanda perubahan akan bergeser dari barisnya.
 - Di panel, warna `accent` hanya berarti giliran pengguna. Daftar giliran hanya disusun di `turns.js`, dan warna tema hanya ditulis di `herdr/layouts/nug.json`.
 - Jangan berbagi promise antarsalinan panel: jika salinan pembuatnya dimuat ulang, yang lain menunggu selamanya.
 - Jangan memulai tugas panel dari `render`; tugasnya tidak pernah berjalan. Pakai timer atau penangan klik.
