@@ -72,7 +72,7 @@ def rename(name: str, title: str) -> str:
 
 def project_for(folder: str, taken: dict) -> tuple[str, dict]:
     """(name, settings) of the project in this folder, as another space knows it when there is one."""
-    path = str(git.repo_root(Path(folder).expanduser().resolve()))
+    path = str(git.project_folder(Path(folder).expanduser().resolve()))
     for name in config.space_ids():
         with config.in_space(name):
             for known, project in config.load_settings()["projects"].items():
@@ -93,7 +93,7 @@ def overview(name: str) -> dict:
         changes = []
         for project, options in settings["projects"].items():
             state = git.summary(Path(options["path"]))
-            if not state.startswith("semua sudah di-commit"):
+            if state != git.NO_REPO and not state.startswith("semua sudah di-commit"):
                 changes.append(f"{project}: {state}")
         return {"workers": running, "coordinator": terminal.find_by_name(config.coordinator_terminal()) is not None,
                 "changes": changes, "unsaved": _unsaved()}

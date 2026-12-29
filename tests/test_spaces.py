@@ -69,6 +69,17 @@ class SpacesTest(NugCase):
         said = self.nug("--space", "s2", "start", "laporan-gaji", "--item", "b", "--task", "x")
         self.assertIn("juga sedang dipakai worker 'a' di space Utama", said)
 
+    def test_removing_a_project_leaves_its_folder_and_the_other_space(self):
+        self.nug("--space", "s2", "start", "app", "--item", "a", "--task", "x")
+        self.assertIn("pekerjaan terbuka: a", self.nug("--space", "s2", "project-remove", "app", fails=True))
+        self.nug("--space", "s2", "close", "a")
+        self.nug("--space", "s2", "project-remove", "app")
+        self.assertTrue((self.repo / ".git").exists())
+        self.assertEqual([[project["name"] for project in space["projects"]] for space in self.spaces().values()],
+                         [["app"], ["laporan-gaji"]])
+        self.assertEqual(self.spaces()["s2"]["board"]["closed"][0]["project"], "app")  # its history stays
+        self.assertIn("tidak terdaftar", self.nug("--space", "s2", "project-remove", "app", fails=True))
+
     def test_names(self):
         self.assertIn("sudah ada", self.nug("space", "add", "kantor", fails=True))
         self.assertIn("harus diisi", self.nug("space", "add", " ", fails=True))

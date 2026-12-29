@@ -269,6 +269,7 @@ export class Commits {
     }
     if (!this.history) return this.message("Memuat...", " ");
     if (!this.project) return this.message("Belum ada proyek", "Daftarkan dengan: nug project-add <nama> <folder>");
+    if (!this.history.is_repo) return this.message("Proyek ini bukan repo git", "Riwayat commit hanya tersedia untuk folder yang memakai git.");
     if (!this.history.rows.length) return this.message("Belum ada commit di proyek ini", "Commit pertama akan muncul di sini.");
     const rows = this.rows();
     if (!rows.length) {
@@ -288,8 +289,8 @@ export class Commits {
 
   head() {
     const t = theme();
-    const { projects = [], unpushed = 0, has_remote } = this.history ?? {};
-    const note = !this.history ? "" : !has_remote ? "Tanpa remote" : unpushed ? `${unpushed} commit belum di-push` : "Semua sudah di-push";
+    const { projects = [], unpushed = 0, has_remote, is_repo } = this.history ?? {};
+    const note = !is_repo ? "" : !has_remote ? "Tanpa remote" : unpushed ? `${unpushed} commit belum di-push` : "Semua sudah di-push";
     return h_flex().h(56).flex_none().pl(20).pr(12).gap(16).items_center().border_b_1().border_color(t.border)
       .child(text("Commit", "title").flex_none())
       .child(h_flex().gap(4).flex_none().children(projects.map(name => {
@@ -326,6 +327,6 @@ export class Commits {
     const t = theme();
     return v_flex().id("nug-commits-root").track_focus(this.handle).on_key_down((e, cx) => this.key(e, cx))
       .size_full().bg(t.popover).child(this.head()).child(this.body())
-      .when(Boolean(this.history?.rows) && !this.problem, el => el.child(this.foot()));
+      .when(Boolean(this.history?.is_repo) && !this.problem, el => el.child(this.foot()));
   }
 }

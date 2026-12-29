@@ -3,7 +3,7 @@ import { div } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input } from "gpui-base";
 import { checking, closeOverlay, nextCommand, notify, openOverlay, pickFolder, props, run, spaces, theme } from "herdr";
 import {
-  addProject, addSpace, checkRemoval, currentSpace, enterSpace, follow, removeSpace, renameSpace, startCoordinator, stopCoordinator,
+  addProject, addSpace, checkRemoval, currentSpace, enterSpace, follow, removeProject, removeSpace, renameSpace, startCoordinator, stopCoordinator,
 } from "./data.js";
 import { turns } from "./turns.js";
 import { button, icon, iconButton, text } from "./ui.js";
@@ -240,7 +240,7 @@ export class NewSpace extends Window {
           const there = project.spaces.length ? `Sudah ada di space ${project.spaces.join(", ")}` : null;
           return projectRow(`nug-space-project-${index}`, { ...project, on,
             note: there && on ? `${there}. Kedua koordinator bisa mengubah folder yang sama.` : there }, (_e, cx) => this.toggle(project.path, cx));
-        })) : text("Belum ada proyek. Pilih folder repo git, atau tambahkan nanti.", "small", "dim")),
+        })) : text("Belum ada proyek. Pilih foldernya, atau tambahkan nanti.", "small", "dim")),
       h_flex().gap(16).items_center()
         .child(text("Koordinator baru langsung dijalankan di space ini.", "small", "dim").flex_1().min_w(0))
         .child(button("nug-space-create", this.busy ? "Membuat..." : "Buat space", { kind: "primary", disabled: this.busy },
@@ -249,13 +249,41 @@ export class NewSpace extends Window {
 }
 
 export class SpaceProjects extends Window {
+  constructor(cx) {
+    super(cx);
+    this.removing = null; // the project that waits for confirmation
+  }
+
+  tell(said) {
+    const [title, ...body] = said.split("\n");
+    notify({ title, body: body.join(" "), level: "success" });
+  }
+
+  confirmation(name) {
+    const t = theme();
+    return v_flex().px(12).py(12).gap(12).rounded(8).bg(t.raised)
+      .child(v_flex().gap(4).child(text(`Hapus ${name} dari space ini?`, "head"))
+        .child(text("Koordinator di space ini tidak bisa lagi memakainya. Foldernya tidak dihapus.", "small", "muted")))
+      .child(h_flex().gap(12)
+        .child(button("nug-project-remove", this.busy ? "Menghapus..." : "Hapus proyek", { kind: "primary", disabled: this.busy },
+          (_e, cx) => this.act(cx, async (cx) => {
+            this.tell(await removeProject(this.space.id, name));
+            this.removing = null;
+            this.refresh(cx);
+          })))
+        .child(button("nug-project-keep", "Tidak jadi", { kind: "quiet", disabled: this.busy }, (_e, cx) => {
+          this.removing = null;
+          this.problem = null;
+          cx.notify();
+        })));
+  }
+
   browse(cx) {
     cx.spawn(async (cx) => {
       const path = await pickFolder({ prompt: "Tambah" });
       if (!path) return;
       this.act(cx, async (cx) => {
-        const [title, ...body] = (await addProject(this.space.id, path)).split("\n");
-        notify({ title, body: body.join(" "), level: "success" });
+        this.tell(await addProject(this.space.id, path));
         this.refresh(cx);
       });
     });
@@ -265,13 +293,19 @@ export class SpaceProjects extends Window {
     const space = this.spaces.find(one => one.id === this.space?.id);
     if (!space) return this.frame("Proyek", text("Memuat...", "small", "muted"));
     return this.frame(`Proyek di ${space.name}`,
-      space.projects.length ? v_flex().gap(4).children(space.projects.map((project, index) => {
+      space.projects.length ? v_flex().id("nug-project-list").gap(4).max_h(400).overflow_y_scrollbar().children(space.projects.map((project, index) => {
+        if (project.name === this.removing) return this.confirmation(project.name);
         const others = this.spaces.filter(one => one.id !== space.id && one.projects.some(other => other.path === project.path));
         return projectRow(`nug-project-${index}`, { ...project, on: true,
-          note: others.length ? `${project.path}. Juga ada di space ${others.map(one => one.name).join(", ")}` : null });
+          note: others.length ? `${project.path}. Juga ada di space ${others.map(one => one.name).join(", ")}` : null })
+          .child(iconButton(`nug-project-remove-${index}`, "trash", `Hapus ${project.name} dari space`, (_e, cx) => {
+            this.removing = project.name;
+            this.problem = null;
+            cx.notify();
+          }));
       })) : text("Belum ada proyek di space ini.", "small", "muted"),
       h_flex().gap(16).items_center()
-        .child(text("Folder harus berupa repo git.", "small", "dim").flex_1())
+        .child(text("Boleh folder apa saja. Commit dan worktree butuh git.", "small", "dim").flex_1().min_w(0))
         .child(button("nug-project-add", this.busy ? "Menambahkan..." : "Tambah folder", { kind: "primary", disabled: this.busy },
           (_e, cx) => this.browse(cx))));
   }
@@ -353,7 +387,7 @@ export class SpaceMenu {
     return v_flex().size_full().p(4).bg(t.popover)
       .child(this.item("nug-menu-rename", "Ganti nama", () => space ? dialog("rename-space", { space: space.id, name: space.name, width: 420 })
         : run("space.rename", { id: front.id })))
-      .when(Boolean(space), el => el.child(this.item("nug-menu-projects", "Tambah proyek", () => dialog("space-projects"))))
+      .when(Boolean(space), el => el.child(this.item("nug-menu-projects", "Kelola proyek", () => dialog("space-projects"))))
       .when(at > 0, el => el.child(this.item("nug-menu-left", "Pindah ke kiri", () => move(-1))))
       .when(at >= 0 && at < spaces().length - 1, el => el.child(this.item("nug-menu-right", "Pindah ke kanan", () => move(1))))
       .when(Boolean(space), el => el.child(div().h(1).mx(8).my(4).bg(t.border))

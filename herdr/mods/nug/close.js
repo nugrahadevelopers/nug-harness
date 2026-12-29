@@ -5,6 +5,7 @@ import { notify } from "herdr";
 import { closeItem, readItem } from "./data.js";
 import { button, itemState, text } from "./ui.js";
 
+const NO_REPO = "bukan repo git"; // what nug says about a folder without git
 const CHOICE = {
   close: { ask: "Tutup pekerjaan ini sebagai selesai?", yes: "Tutup pekerjaan" },
   drop: { ask: "Batalkan pekerjaan ini?", yes: "Batalkan pekerjaan" },
@@ -71,7 +72,8 @@ export class CloseControl {
       .child(text(choice.ask, "head"))
       .child(v_flex().gap(4)
         .when(busy, el => el.child(text("Worker belum berhenti, jadi pekerjaannya akan terputus.", "small", "blocked")))
-        .child(text(`Kondisi git: ${this.asking.git ?? "memeriksa..."}. File di folder proyek tidak dihapus.`, "small", "muted"))
+        .child(text(this.asking.git === NO_REPO ? "File di folder proyek tidak dihapus."
+          : `Kondisi git: ${this.asking.git ?? "memeriksa..."}. File di folder proyek tidak dihapus.`, "small", "muted"))
         .when(Boolean(this.problem), el => el.child(text(this.problem ?? "", "small", "blocked"))))
       .child(h_flex().gap(12)
         .child(button(`nug-confirm-${item.id}`, this.sending ? "Menutup..." : choice.yes,

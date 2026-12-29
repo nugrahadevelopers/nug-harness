@@ -99,7 +99,7 @@ Space memisahkan pekerjaan dalam satu jendela Herdr. Setiap space punya koordina
 
 - **Berpindah:** tekan `Ctrl+1` sampai `Ctrl+9`, atau klik angkanya di kiri bawah. Angka bergaris kuning berarti ada yang menunggu Anda di space itu.
 - **Membuat:** klik `+` di kiri bawah, isi nama, lalu pilih proyek atau folder. Koordinatornya langsung berjalan. `agy` akan bertanya sekali apakah folder koordinator baru itu dipercaya.
-- **Mengatur:** klik nama space di kiri atas untuk mengganti nama, menambah proyek, menggeser urutan, atau menghapus space.
+- **Mengatur:** klik nama space di kiri atas untuk mengganti nama, menambah atau menghapus proyek, menggeser urutan, atau menghapus space.
 
 Koordinator hanya melihat space-nya sendiri, dan `nug` menolak jika ia meminta space lain. Ini pemisahan kerja, bukan dinding keamanan: folder space lain tidak dikunci, dan perintah yang Anda setujui sendiri tetap bisa menjangkaunya.
 
@@ -131,6 +131,8 @@ Codex berjalan di sandbox: folder `.git` dan jaringan terkunci, sehingga commit 
 
 ## Folder kerja
 
+Proyek boleh berupa folder apa saja. Tanpa git, worker tetap bisa bekerja, tetapi riwayat commit dan worktree tidak tersedia, dan perubahan tidak bisa dibatalkan lewat git. Folder home dan folder di atasnya ditolak karena terlalu luas.
+
 Worker bekerja langsung di folder proyek, pada branch yang sedang aktif. Satu folder hanya dipakai satu worker, jadi tugas berikutnya di proyek yang sama diteruskan ke worker itu.
 
 Untuk mengerjakan beberapa hal sekaligus, atau supaya folder proyek tidak berubah, ketik di chat koordinator:
@@ -151,6 +153,7 @@ Worker itu lalu bekerja di salinan terpisah dengan branch `feature/<item>`. Depe
 | `nug stop <item>`, `nug resume <item>` | Hentikan atau lanjutkan sesi |
 | `nug close <item>`, `nug drop <item>` | Tutup pekerjaan sebagai selesai atau batal |
 | `nug space list`, `add`, `rename`, `remove` | Kelola space |
+| `nug project-remove <proyek>` | Keluarkan proyek dari space; foldernya tidak disentuh. Ditolak selama masih ada pekerjaan terbuka |
 | `nug fetch <proyek>` | Ambil keadaan terbaru dari remote tanpa mengubah branch dan file |
 | `nug inbox list`, `nug inbox show <id>` | Hal yang menunggu Anda |
 | `nug inbox add "<catatan>"` | Catat; tambah `--note` supaya koordinator tidak dikabari |

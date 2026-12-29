@@ -112,8 +112,10 @@ def start(settings: dict, project_name: str, item_id: str | None, title: str | N
     # Model names belong to one agent, so the project's choice only fits the project's agent.
     model = model or (project.get("model") if agent == project_agent else None)
     model = models.resolve(adapter, model) if model else models.default_for(settings, adapter, "worker")
-    repo = git.repo_root(Path(project["path"]).expanduser())
+    repo = git.project_folder(Path(project["path"]).expanduser())
     isolated = project.get("worktree", False) if worktree is None else worktree
+    if isolated and not git.is_repo(repo):
+        raise NugError(f"Proyek '{project_name}' {git.NO_REPO}, jadi tidak bisa memakai worktree. Jalankan tanpa --worktree.")
     cwd = config.home() / "worktrees" / project_name / item_id if isolated else repo
     # Git allows a branch in one worktree only, and another space may use the same item name.
     shared = config.space() != config.FIRST_SPACE and config.other_spaces_with(project["path"])
@@ -218,12 +220,16 @@ def _record_failure(worker_id: int, item_id: str, error: Exception) -> None:
 SHARED_FOLDER_RULE = (
     "Ini folder proyek asli milik {user}, bukan salinan. Perubahan yang sudah ada sebelum kamu mulai adalah milik "
     "{user}: catat dengan git status di awal, jangan diubah, dibuang, atau ikut di-commit.")
+NO_REPO_RULE = (
+    "Ini folder asli milik {user} dan bukan repo git, jadi perubahan tidak bisa dibatalkan. Jangan menghapus atau "
+    "menimpa file di luar tugas, dan jangan menjalankan git init kecuali diminta. Sebut setiap file yang kamu ubah di laporan.")
 WORKTREE_RULE = "Ini worktree terpisah, jadi dependensi mungkin perlu dipasang dulu."
 
 
 def _brief(settings: dict, project: str, item_id: str, cwd: Path, branch, task: str | None, isolated: bool,
            adapter: Adapter) -> str:
-    place = WORKTREE_RULE if isolated else SHARED_FOLDER_RULE.format(user=settings["user_name"])
+    shared_rule = SHARED_FOLDER_RULE if git.is_repo(cwd) else NO_REPO_RULE
+    place = WORKTREE_RULE if isolated else shared_rule.format(user=settings["user_name"])
     if adapter.spec.get("brief_note"):
         place += f"\n- {adapter.spec['brief_note']}"
     return _template(

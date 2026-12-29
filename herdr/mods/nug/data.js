@@ -94,6 +94,7 @@ export function follow(view, cx, afterwards) {
 export const startCoordinator = (space) => call(["coordinator", "start"], space);
 export const stopCoordinator = (space) => call(["coordinator", "stop"], space);
 export const addProject = (space, folder) => call(["project-add", "--", folder], space);
+export const removeProject = (space, name) => call(["project-remove", "--", name], space);
 export const renameSpace = (space, name) => call(["space", "rename", "--", space, name], null);
 export const checkRemoval = async (space) => JSON.parse(await call(["space", "remove", space, "--check"], null));
 export const removeSpace = (space) => call(["space", "remove", space], null);

@@ -64,6 +64,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--base", help="branch dasar worker; bawaan: branch utama origin")
     sub.add_argument("--worktree", action="store_true", help="selalu pakai worktree terpisah untuk proyek ini")
 
+    add("project-remove", run_project_remove, "keluarkan proyek dari space; foldernya tidak disentuh").add_argument("name")
+
     sub = add("commits", run_commits, "riwayat git satu proyek sebagai JSON (dipakai panel)")
     sub.add_argument("project", nargs="?", help="bawaan: proyek pertama")
     sub = add("commit", run_commit, "rincian satu commit, atau yang belum di-commit di satu folder, sebagai JSON")
@@ -288,7 +290,7 @@ def run_project_add(args) -> None:
             raise NugError(f"Folder {project['path']} sudah terdaftar di space ini.")
     else:
         name = config.check_id(args.name, "Nama proyek")
-        project = {"path": str(git.repo_root(Path(args.path).expanduser().resolve()))}
+        project = {"path": str(git.project_folder(Path(args.path).expanduser().resolve()))}
     if name in settings["projects"]:
         raise NugError(f"Proyek '{name}' sudah ada. Ubah di {config.settings_path()}.")
     if args.agent:
@@ -300,9 +302,26 @@ def run_project_add(args) -> None:
     settings["projects"] = {**settings["projects"], name: project}
     config.save_settings(settings)
     print(f"Proyek '{name}' ditambahkan: {project['path']}")
+    if not git.is_repo(Path(project["path"])):
+        print("Folder ini bukan repo git, jadi riwayat commit dan worktree tidak tersedia.")
     others = config.other_spaces_with(project["path"])
     if others:
         print(f"Proyek ini juga ada di space {', '.join(others)}. Kedua koordinator bisa mengubah folder yang sama.")
+
+
+def run_project_remove(args) -> None:
+    settings = config.load_settings()
+    path = config.get_project(settings, args.name)["path"]
+    with store.connect() as db:
+        rows = db.execute("SELECT id FROM items WHERE project = ? AND status IN (?, ?, ?) ORDER BY id",
+                          (args.name, *store.OPEN_STATUSES)).fetchall()
+    if rows:
+        # Its workers could no longer be resumed, and their items would point nowhere.
+        raise NugError(f"Proyek '{args.name}' masih punya pekerjaan terbuka: {', '.join(row['id'] for row in rows)}. "
+                       "Tutup atau batalkan dulu.")
+    settings["projects"] = {name: project for name, project in settings["projects"].items() if name != args.name}
+    config.save_settings(settings)
+    print(f"Proyek '{args.name}' dikeluarkan dari space {config.space_name(settings)}.\nFolder {path} tidak berubah.")
 
 
 def run_commits(args) -> None:
@@ -439,7 +458,7 @@ def run_show(args) -> None:
     print(f"  Proyek: {view['project']}")
     if last:
         origin = f" (dari {last['base_branch']})" if last["base_branch"] else ""
-        print(f"  Folder: {last['cwd']}\n  Branch: {last['branch']}{origin}")
+        print(f"  Folder: {last['cwd']}\n  Branch: {last['branch'] or 'tanpa branch'}{origin}")
         print(f"  Git: {git.summary(Path(last['cwd']))}")
     recent = view["usage"]
     context = f"{recent['context_percent']:.1f}%" if recent and recent["context_percent"] is not None else "tidak tersedia"
@@ -591,7 +610,7 @@ def run_start(args) -> None:
                            args.kind, args.worktree)
     print(f"Worker {result['worker']} berjalan dengan {result['agent']} ({result['model'] or 'model bawaan'}) di terminal {result['terminal']}.")
     place = "worktree terpisah" if result["worktree"] else "folder proyek"
-    print(f"Folder: {result['cwd']} ({place})\nBranch: {result['branch']}")
+    print(f"Folder: {result['cwd']} ({place})\nBranch: {result['branch'] or 'tanpa branch'}")
     for notice in result["notices"]:
         print(f"Catatan: {notice}.")
     print("Jika agent bertanya apakah folder ini dipercaya, jawab di tab worker.")

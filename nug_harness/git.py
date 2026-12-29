@@ -5,6 +5,8 @@ from pathlib import Path
 
 from .errors import NugError
 
+NO_REPO = "bukan repo git"
+
 FETCH_TIMEOUT = 60
 # Ignored files that tools recreate. Anything else that git ignores (.env, output/) exists only here.
 REBUILDABLE = {".venv", "venv", "node_modules", "vendor", "__pycache__", ".pytest_cache", ".mypy_cache",
@@ -25,11 +27,20 @@ def output(repo: Path, *args: str) -> str | None:
     return result.stdout.strip() if result.returncode == 0 else None
 
 
-def repo_root(path: Path) -> Path:
-    root = output(path, "rev-parse", "--show-toplevel") if path.is_dir() else None
-    if not root:
-        raise NugError(f"{path} bukan folder repo git.")
-    return Path(root)
+def is_repo(path: Path) -> bool:
+    return path.is_dir() and output(path, "rev-parse", "--show-toplevel") is not None
+
+
+def project_folder(path: Path) -> Path:
+    """The folder a project works in: the root of its repo, or the folder itself without git."""
+    if not path.is_dir():
+        raise NugError(f"Folder {path} tidak ditemukan.")
+    folder = Path(output(path, "rev-parse", "--show-toplevel") or path)
+    home = Path.home().resolve()
+    if folder == home or folder in home.parents:
+        # A worker may change every file in its folder without asking.
+        raise NugError(f"Folder {folder} terlalu luas untuk satu proyek. Pilih folder di dalamnya.")
+    return folder
 
 
 def current_branch(repo: Path) -> str | None:
@@ -132,7 +143,7 @@ def summary(path: Path) -> str:
     """One line about work that exists only here."""
     status = output(path, "status", "--porcelain")
     if status is None:
-        return "folder sudah dihapus" if not path.exists() else "kondisi git tidak bisa dibaca"
+        return "folder sudah dihapus" if not path.exists() else "kondisi git tidak bisa dibaca" if is_repo(path) else NO_REPO
     changed = len(status.splitlines())
     parts = [f"{changed} file belum di-commit" if changed else "semua sudah di-commit"]
     unpushed = output(path, "rev-list", "--count", "HEAD", "--not", "--remotes")

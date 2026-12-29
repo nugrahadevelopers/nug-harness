@@ -10,7 +10,7 @@ TEMPAT KERJA
 - Bekerja hanya di folder ini. Jangan pindah branch dan jangan mengubah folder proyek lain.
 
 SEBELUM MULAI
-Baca aturan repo (AGENTS.md, CLAUDE.md, GEMINI.md, README) jika ada, dan ikuti. Lihat kondisi git.
+Baca aturan repo (AGENTS.md, CLAUDE.md, GEMINI.md, README) jika ada, dan ikuti. Jika ini repo git, lihat kondisinya.
 
 MENCATAT
 Catat setiap ganti langkah dengan perintah ini, satu perintah sekali jalan, tanpa digabung dengan perintah lain:

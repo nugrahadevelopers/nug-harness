@@ -5,7 +5,7 @@ from pathlib import Path
 
 from . import store
 from .errors import NugError
-from .git import output, run
+from .git import is_repo, output, run
 
 LIMIT = 300
 MAX_FILES = 200
@@ -19,6 +19,9 @@ SAFE_DIFF = ("--no-ext-diff", "--no-textconv")
 
 def commits(repo: Path) -> dict:
     """The newest commits of every branch, with folders that hold uncommitted work on top."""
+    if not is_repo(repo):
+        return {"rows": [], "lanes": 1, "has_remote": False, "unpushed": 0, "truncated": False, "fetched_at": None,
+                "is_repo": False}
     has_remote = bool(output(repo, "remote"))
     head = output(repo, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
     log = run(repo, "log", "-z", "--topo-order", f"--max-count={LIMIT + 1}", f"--format={FIELDS}",
@@ -44,7 +47,7 @@ def commits(repo: Path) -> dict:
     fetched = _common_dir(repo) / "FETCH_HEAD"
     return {
         "rows": rows, "lanes": arrange(rows, main), "has_remote": has_remote, "unpushed": len(local),
-        "truncated": len(found) > LIMIT,
+        "is_repo": True, "truncated": len(found) > LIMIT,
         "fetched_at": datetime.fromtimestamp(fetched.stat().st_mtime).astimezone().isoformat(timespec="seconds")
         # git empties the file before it tries, so an empty one says nothing about the last success.
         if fetched.exists() and fetched.stat().st_size else None,
