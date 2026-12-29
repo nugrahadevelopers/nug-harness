@@ -1,12 +1,13 @@
 """The nug command line, used by the user, the coordinator and the workers."""
 import argparse
 import json
+import os
 import sys
 import textwrap
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from . import config, git, history, inbox, models, panel, store, terminal, usage, workers
+from . import config, git, history, inbox, models, panel, spaces, store, terminal, usage, workers
 from .errors import NugError
 
 # How much finished work the panel shows; "nug list --all" has the rest.
@@ -20,6 +21,7 @@ SESSION_LABELS = {"working": "bekerja", "blocked": "MENUNGGU IZIN", "done": "sel
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="nug", description="Satu koordinator, banyak worker.")
+    parser.add_argument("--space", help="nama atau ID space; bawaan: space pertama")
     commands = parser.add_subparsers(dest="command", required=True, metavar="perintah")
 
     def add(name, handler, summary):
@@ -28,6 +30,26 @@ def build_parser() -> argparse.ArgumentParser:
         return sub
 
     add("setup", run_setup, "siapkan folder data dan pengaturan")
+    actions = add("space", None, "pisahkan koordinator dan proyek ke beberapa space").add_subparsers(
+        dest="action", required=True, metavar="aksi")
+
+    def add_space(name, handler, summary):
+        sub = actions.add_parser(name, help=summary, description=summary)
+        sub.set_defaults(handler=handler)
+        return sub
+
+    add_space("list", run_space_list, "daftar space").add_argument("--json", action="store_true")
+    sub = add_space("add", run_space_add, "buat space baru")
+    sub.add_argument("name")
+    sub.add_argument("--folder", action="append", default=[], help="folder proyek; boleh diulang")
+    sub.add_argument("--herdr", help="ID space Herdr yang sudah ada")
+    sub = add_space("rename", run_space_rename, "ganti nama space")
+    sub.add_argument("target", help="nama atau ID space")
+    sub.add_argument("name")
+    sub = add_space("remove", run_space_remove, "hentikan semua sesi di space dan sisihkan catatannya")
+    sub.add_argument("target", help="nama atau ID space")
+    sub.add_argument("--check", action="store_true", help="tampilkan akibatnya saja, sebagai JSON")
+
     sub = add("coordinator", run_coordinator, "jalankan atau hentikan koordinator")
     sub.add_argument("action", choices=["start", "stop"])
     sub.add_argument("--new", action="store_true", help="mulai percakapan baru, bukan melanjutkan yang terakhir")
@@ -36,8 +58,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("agent")
     add("projects", run_projects, "daftar proyek").add_argument("--json", action="store_true")
     sub = add("project-add", run_project_add, "daftarkan proyek")
-    sub.add_argument("name")
-    sub.add_argument("path")
+    sub.add_argument("name", help="nama proyek; boleh dilewati, lalu diambil dari nama foldernya")
+    sub.add_argument("path", nargs="?")
     sub.add_argument("--agent")
     sub.add_argument("--base", help="branch dasar worker; bawaan: branch utama origin")
     sub.add_argument("--worktree", action="store_true", help="selalu pakai worktree terpisah untuk proyek ini")
@@ -136,7 +158,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--note")
 
     add("panel", run_panel, "pasang atau perbarui panel di Herdr").add_argument("action", choices=["install"])
-    add("board", run_board, "seluruh keadaan sebagai JSON (dipakai panel)")
+    add("board", run_board, "seluruh keadaan satu space sebagai JSON")
+    add("boards", run_boards, "keadaan semua space sebagai JSON (dipakai panel)")
 
     sub = add("statusline", run_statusline, "terima data pemakaian (dipakai adapter)")
     sub.add_argument("--owner", required=True)
@@ -144,19 +167,65 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+# Only for the user: an agent works in its own space.
+USER_COMMANDS = {"space", "boards"}
 WORKER_COMMANDS = {"progress", "show", "list", "projects", "models", "statusline"}
 
 
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        if args.command not in WORKER_COMMANDS and config.settings_path().exists():
-            workers.refuse_worker(args.command)
-        args.handler(args)
+        with config.in_space(_choose_space(args)):
+            if args.command not in WORKER_COMMANDS and config.settings_path().exists():
+                workers.refuse_worker(args.command)
+            args.handler(args)
     except NugError as error:
         print(f"nug: {error}", file=sys.stderr)
         return 1
     return 0
+
+
+def _choose_space(args) -> str:
+    own = os.environ.get("NUG_SPACE")  # set in every terminal that nug starts
+    if own and args.command in USER_COMMANDS:
+        raise NugError("Space hanya diatur oleh pengguna.")
+    chosen = spaces.find(args.space) if args.space else None
+    if own and chosen and chosen != own:
+        raise NugError("Sesi ini hanya boleh memakai space-nya sendiri.")
+    return chosen or own or config.FIRST_SPACE
+
+
+# ---------- spaces ----------
+
+def run_space_list(args) -> None:
+    found = []
+    for name in config.space_ids():
+        with config.in_space(name):
+            settings = config.load_settings()
+            found.append({"id": name, "name": config.space_name(settings), "projects": settings["projects"]})
+    if args.json:
+        print(json.dumps(found, indent=2, ensure_ascii=False))
+        return
+    for space in found:
+        print(f"{space['name']} ({space['id']}): {', '.join(space['projects']) or 'belum ada proyek'}")
+
+
+def run_space_add(args) -> None:
+    name = spaces.add(args.name, args.folder, args.herdr)
+    print(f"Space '{args.name}' dibuat ({name}).\nJalankan koordinatornya: nug --space {name} coordinator start")
+
+
+def run_space_rename(args) -> None:
+    print(f"Nama space sekarang '{spaces.rename(spaces.find(args.target), args.name)}'.")
+
+
+def run_space_remove(args) -> None:
+    name = spaces.find(args.target)
+    if args.check:
+        print(json.dumps(spaces.overview(name), ensure_ascii=False))
+        return
+    aside = spaces.remove(name)
+    print(f"Space '{args.target}' dihapus.\nCatatannya disisihkan di {aside}. Folder proyek tidak berubah.")
 
 
 # ---------- setup ----------
@@ -197,7 +266,7 @@ def run_coordinator(args) -> None:
     result = workers.start_coordinator(config.load_settings(), args.new)
     memory = "melanjutkan percakapan terakhir" if result["remembers"] else "percakapan baru"
     print(f"Koordinator berjalan di terminal {result['terminal']} dengan model {result['model'] or 'bawaan agent'} ({memory}).")
-    print("Buka di aplikasi Herdr, atau: hc attach koordinator")
+    print(f"Buka di aplikasi Herdr, atau: hc attach {config.coordinator_terminal()}")
 
 
 def run_projects(args) -> None:
@@ -213,18 +282,27 @@ def run_projects(args) -> None:
 
 def run_project_add(args) -> None:
     settings = config.load_settings()
-    config.check_id(args.name, "Nama proyek")
-    if args.name in settings["projects"]:
-        raise NugError(f"Proyek '{args.name}' sudah ada. Ubah di {config.settings_path()}.")
+    if args.path is None:
+        name, project = spaces.project_for(args.name, settings["projects"])
+        if any(known["path"] == project["path"] for known in settings["projects"].values()):
+            raise NugError(f"Folder {project['path']} sudah terdaftar di space ini.")
+    else:
+        name = config.check_id(args.name, "Nama proyek")
+        project = {"path": str(git.repo_root(Path(args.path).expanduser().resolve()))}
+    if name in settings["projects"]:
+        raise NugError(f"Proyek '{name}' sudah ada. Ubah di {config.settings_path()}.")
     if args.agent:
         workers.Adapter(args.agent)
-    project = {"path": str(git.repo_root(Path(args.path).expanduser().resolve()))}
+    project = {**project}
     project.update({key: value for key, value in (("agent", args.agent), ("base", args.base)) if value})
     if args.worktree:
         project["worktree"] = True
-    settings["projects"] = {**settings["projects"], args.name: project}
+    settings["projects"] = {**settings["projects"], name: project}
     config.save_settings(settings)
-    print(f"Proyek '{args.name}' ditambahkan: {project['path']}")
+    print(f"Proyek '{name}' ditambahkan: {project['path']}")
+    others = config.other_spaces_with(project["path"])
+    if others:
+        print(f"Proyek ini juga ada di space {', '.join(others)}. Kedua koordinator bisa mengubah folder yang sama.")
 
 
 def run_commits(args) -> None:
@@ -373,9 +451,43 @@ def run_show(args) -> None:
 
 
 def run_board(args) -> None:
+    print(json.dumps({**_board(), "quota": _quota()}, ensure_ascii=False))
+
+
+def run_boards(args) -> None:
+    found, quota = [], _quota()
+    for name in config.space_ids():
+        with config.in_space(name):
+            entry = {"id": name, "name": name, "herdr": None, "projects": [], "board": None, "error": None}
+            try:
+                settings = config.load_settings()
+                entry.update(name=config.space_name(settings), herdr=config.herdr_space(settings),
+                             projects=[{"name": known, "path": project["path"]} for known, project in settings["projects"].items()])
+                entry["board"] = {**_board(), "quota": quota}
+            except NugError as error:  # one broken space must not hide the others
+                entry["error"] = str(error)
+        found.append(entry)
+    print(json.dumps({"spaces": found}, ensure_ascii=False))
+
+
+def _quota() -> list:
+    """Limits belong to the account, so the newest reading counts, whichever space made it."""
+    newest = {}
+    for name in config.space_ids():
+        with config.in_space(name), store.connect() as db:
+            for row in db.execute("SELECT agent, quota, captured_at FROM usage_snapshots WHERE quota IS NOT NULL AND id IN"
+                                  " (SELECT MAX(id) FROM usage_snapshots WHERE quota IS NOT NULL GROUP BY agent)"):
+                limits = json.loads(row["quota"])
+                # Snapshots from before the panel existed hold the agent's raw object, not a list.
+                if isinstance(limits, list) and row["captured_at"] > newest.get(row["agent"], {"captured_at": ""})["captured_at"]:
+                    newest[row["agent"]] = {"agent": row["agent"], "captured_at": row["captured_at"], "limits": limits}
+    return [*newest.values(), *usage.account_quotas()]
+
+
+def _board() -> dict:
     settings = config.load_settings()
     live, warning = _live_terminals()
-    entry = next((entry for entry in (live or {}).values() if entry.get("name") == config.COORDINATOR_TERMINAL), None)
+    entry = next((entry for entry in (live or {}).values() if entry.get("name") == config.coordinator_terminal()), None)
     with store.connect() as db:
         rows = db.execute("SELECT * FROM items WHERE status IN (?, ?, ?) ORDER BY updated_at DESC",
                           store.OPEN_STATUSES).fetchall()
@@ -384,9 +496,7 @@ def run_board(args) -> None:
                             " (SELECT agent FROM workers WHERE item_id = items.id ORDER BY id DESC LIMIT 1) AS agent FROM items"
                             " WHERE status IN ('done', 'dropped') AND updated_at >= ? ORDER BY updated_at DESC LIMIT ?",
                             (since, CLOSED_LIMIT)).fetchall()
-        quota = db.execute("SELECT agent, quota, captured_at FROM usage_snapshots WHERE quota IS NOT NULL"
-                           " AND id IN (SELECT MAX(id) FROM usage_snapshots WHERE quota IS NOT NULL GROUP BY agent)")
-        board = {
+        return {
             "coordinator": {"name": settings["coordinator_name"], "terminal": entry["address"],
                             "agent": settings["coordinator_agent"],
                             "session": terminal.describe(entry)} if entry else None,
@@ -396,12 +506,8 @@ def run_board(args) -> None:
             "workers": {"running": len(store.live_workers(db)), "max": settings["max_workers"]},
             "inbox": inbox.visible(db),
             "snoozed": inbox.snoozed_count(db),
-            "quota": [{"agent": row["agent"], "captured_at": row["captured_at"], "limits": limits}
-                      # Snapshots from before the panel existed hold the agent's raw object, not a list.
-                      for row in quota if isinstance(limits := json.loads(row["quota"]), list)] + usage.account_quotas(),
             "warning": warning,
         }
-    print(json.dumps(board, ensure_ascii=False))
 
 
 # ---------- inbox ----------

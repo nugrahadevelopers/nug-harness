@@ -9,8 +9,12 @@ import { Kanban } from "./kanban.js";
 import { Quota } from "./quota.js";
 import { Sessions } from "./sessions.js";
 import { Side } from "./side.js";
+import { NewSpace, RemoveSpace, RenameSpace, SpaceMenu, SpaceProjects } from "./spaces.js";
 
-const VIEWS = { bar: Bar, board: Side, capture: Capture, commits: Commits, inbox: Inbox, kanban: Kanban, quota: Quota, sessions: Sessions };
+const VIEWS = {
+  bar: Bar, board: Side, capture: Capture, commits: Commits, inbox: Inbox, kanban: Kanban, quota: Quota, sessions: Sessions,
+  "new-space": NewSpace, "remove-space": RemoveSpace, "rename-space": RenameSpace, "space-menu": SpaceMenu, "space-projects": SpaceProjects,
+};
 
 export default class Nug extends View {
   init(_props, cx) {

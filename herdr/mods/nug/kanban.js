@@ -32,6 +32,10 @@ export class Kanban {
     this.handle.focus();
   }
 
+  spaceChanged(cx) {
+    this.back(cx);
+  }
+
   items() {
     return [...(this.board?.items ?? []), ...(this.board?.closed ?? [])];
   }

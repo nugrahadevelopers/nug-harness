@@ -151,7 +151,7 @@ def answer(settings: dict, entry_id: int, option: int | None, text: str | None) 
 
 
 def _tell_coordinator(settings: dict, text: str) -> None:
-    coordinator = terminal.find_by_name(config.COORDINATOR_TERMINAL)
+    coordinator = terminal.find_by_name(config.coordinator_terminal())
     if coordinator is None:
         raise NugError("koordinator tidak berjalan. Jalankan: nug coordinator start")
     terminal.send(coordinator["address"], Adapter(settings["coordinator_agent"]).program, text)
@@ -159,7 +159,7 @@ def _tell_coordinator(settings: dict, text: str) -> None:
 
 def refuse_coordinator() -> None:
     """Answers must come from the user, not from the agent that asks for them."""
-    coordinator = terminal.find_by_name(config.COORDINATOR_TERMINAL)
+    coordinator = terminal.find_by_name(config.coordinator_terminal())
     if coordinator and coordinator["address"] == terminal.current():
         raise NugError("Hanya pengguna yang boleh menjawab Inbox.")
 

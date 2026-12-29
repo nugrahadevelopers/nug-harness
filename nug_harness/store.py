@@ -123,7 +123,7 @@ def connect():
 
 def _signal_change() -> None:
     """Panels watch this folder. Watching the database itself would react to every read."""
-    config.write_atomic(config.home() / "signal" / "changed", now())
+    config.write_atomic(config.root() / "signal" / "changed", now())
 
 
 def add_event(db, item_id: str, kind: str, detail: str) -> None:

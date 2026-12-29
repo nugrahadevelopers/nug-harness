@@ -65,11 +65,13 @@ def find_by_name(name: str) -> dict | None:
     return next((entry for entry in live().values() if entry.get("name") == name), None)
 
 
-def run(name: str, cwd: str, argv: list, space: str) -> str:
-    """Start a program as a named Herdr tab that outlives whoever started it."""
-    if os.environ.get("NUG_HOME"):
-        # hc starts programs with its own environment, so a custom home must travel along.
-        argv = ["env", f"NUG_HOME={os.environ['NUG_HOME']}", *argv]
+def run(name: str, cwd: str, argv: list, space: str, titles: tuple, environment: dict) -> str:
+    """Start a program as a named Herdr tab that outlives whoever started it.
+
+    space: the Herdr space it belongs to. titles: what the tab and the space are called.
+    """
+    # hc starts programs with its own environment, so nug's own settings must travel along.
+    argv = ["env", *(f"{key}={value}" for key, value in environment.items()), *argv]
     # hc's own options must come before the program's.
     command = ["hc", "run", "--json", "--bg", "--no-parent", "--name", name, "--cwd", cwd,
                "--label", f"herdr.space={space}", "--label", f"herdr.tab={space}-{name}", "--", *argv]
@@ -83,25 +85,34 @@ def run(name: str, cwd: str, argv: list, space: str) -> str:
     if not data.get("address"):
         detail = (data.get("error") or {}).get("message") or (result.stderr or result.stdout).strip()
         raise NugError(f"Terminal '{name}' gagal dijalankan: {detail}")
-    _name_tab(space, name)
+    _name_tab(space, name, titles)
     return data["address"]
 
 
-def _name_tab(space: str, name: str) -> None:
+def _name_tab(space: str, name: str, titles: tuple) -> None:
     """Best effort: the app may be closed, and names are only cosmetic."""
+    tab_title, space_title = titles
+    if _do("tab.rename", "--id", f"{space}-{name}", "--name", tab_title):
+        rename_space(space, space_title)
+
+
+def rename_space(space: str, title: str) -> None:
+    _do("space.rename", "--id", space, "--name", title, tries=1)
+
+
+def _do(*command: str, tries: int = 4) -> bool:
     if shutil.which("herdr-app") is None:
-        return
-    for command in (["tab.rename", "--id", f"{space}-{name}", "--name", name],
-                    ["space.rename", "--id", space, "--name", "nug-harness"]):
-        # The app adopts a new terminal a moment after hc starts it.
-        for _ in range(4):
-            try:
-                done = subprocess.run(["herdr-app", "do", *command], capture_output=True, timeout=5)
-            except (OSError, subprocess.TimeoutExpired):
-                return
-            if done.returncode == 0:
-                break
+        return False
+    # The app adopts a new terminal a moment after hc starts it.
+    for attempt in range(tries):
+        if attempt:
             time.sleep(0.4)
+        try:
+            if subprocess.run(["herdr-app", "do", *command], capture_output=True, timeout=5).returncode == 0:
+                return True
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+    return False
 
 
 def runs(address: str, program: str) -> bool:

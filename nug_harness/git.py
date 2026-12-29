@@ -94,8 +94,8 @@ def add_worktree(repo: Path, path: Path, branch: str, start: str) -> None:
         raise NugError(f"Worktree gagal dibuat: {result.stderr.strip()}")
 
 
-def remove_if_saved(repo: Path, path: Path, base: str | None) -> str | None:
-    """Delete a worktree when nothing would be lost. Returns why it was kept, or None when removed."""
+def why_unsaved(repo: Path, path: Path, base: str | None) -> str | None:
+    """What would be lost with this worktree, or None when everything is saved elsewhere."""
     git_dir = output(path, "rev-parse", "--path-format=absolute", "--git-dir")
     common = output(path, "rev-parse", "--path-format=absolute", "--git-common-dir")
     if not git_dir or git_dir == common or common != output(
@@ -115,6 +115,14 @@ def remove_if_saved(repo: Path, path: Path, base: str | None) -> str | None:
     unsaved = output(path, "rev-list", "--count", "HEAD", "--not", *saved)
     if unsaved != "0":
         return f"{unsaved or 'beberapa'} commit belum ada di {base or 'branch utama'} dan belum di-push"
+    return None
+
+
+def remove_if_saved(repo: Path, path: Path, base: str | None) -> str | None:
+    """Delete a worktree when nothing would be lost. Returns why it was kept, or None when removed."""
+    reason = why_unsaved(repo, path, base)
+    if reason:
+        return reason
     # Without --force git itself refuses when something changed since the checks above.
     result = run(repo, "worktree", "remove", str(path), timeout=180)
     return None if result.returncode == 0 else f"git menolak: {result.stderr.strip()}"

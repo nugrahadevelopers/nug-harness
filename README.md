@@ -72,7 +72,7 @@ Perintah ini menambah layout `nug` tanpa mengubah layout lain. Tampilkan dengan 
 
 | Bagian | Isi |
 |---|---|
-| Kiri | Koordinator dan worker, dikelompokkan menurut giliran siapa; tab lain; sisa kuota di bawah, klik untuk rinciannya |
+| Kiri | Nama space, koordinator, dan worker yang dikelompokkan menurut giliran siapa; tab lain; sisa kuota; dan angka untuk berpindah space |
 | Kanan, Giliran Anda | Semua yang menunggu Anda; pilihan jawaban bisa langsung diklik |
 | Kanan, rincian worker | Muncul saat tab worker dibuka: Ringkas, Detail, dan Riwayat. Tombol **Semua** kembali ke Giliran Anda |
 | Tombol Giliran Anda | Daftar yang sama dalam jendela besar, dengan konteks, tautan, dan kolom jawaban sendiri |
@@ -92,6 +92,22 @@ Layar Commit hanya untuk melihat. **Ambil terbaru** menjalankan `git fetch`, jad
 Pekerjaan bisa ditutup dengan dua cara. Lewat koordinator, ia merangkum laporan lalu meminta persetujuan Anda. Lewat tombol **Tutup pekerjaan** atau **Batalkan** di panel, `nug` menutupnya langsung setelah Anda konfirmasi, tanpa memakai token.
 
 Catatan yang diakhiri waktu akan ditunda, misalnya `balas Andi besok 9`, `cek server 2j`, `kirim laporan jumat`, atau `telepon bank nanti sore`.
+
+## Space
+
+Space memisahkan pekerjaan dalam satu jendela Herdr. Setiap space punya koordinator, proyek, worker, dan catatan sendiri, dan boleh berisi banyak proyek.
+
+- **Berpindah:** tekan `Ctrl+1` sampai `Ctrl+9`, atau klik angkanya di kiri bawah. Angka bergaris kuning berarti ada yang menunggu Anda di space itu.
+- **Membuat:** klik `+` di kiri bawah, isi nama, lalu pilih proyek atau folder. Koordinatornya langsung berjalan. `agy` akan bertanya sekali apakah folder koordinator baru itu dipercaya.
+- **Mengatur:** klik nama space di kiri atas untuk mengganti nama, menambah proyek, menggeser urutan, atau menghapus space.
+
+Koordinator hanya melihat space-nya sendiri, dan `nug` menolak jika ia meminta space lain. Ini pemisahan kerja, bukan dinding keamanan: folder space lain tidak dikunci, dan perintah yang Anda setujui sendiri tetap bisa menjangkaunya.
+
+Satu proyek boleh ada di beberapa space. Akibatnya, dua worker bisa mengubah folder yang sama pada waktu bersamaan; `nug` hanya memberi tahu. Pakai worktree jika itu mengganggu.
+
+Menghapus space menghentikan semua sesinya dan memindahkan catatannya ke `~/.nug-harness/removed`. Folder proyek tidak disentuh. Penghapusan ditolak selama masih ada worktree yang isinya belum tersimpan.
+
+Space pertama memakai `~/.nug-harness`, yang lain `~/.nug-harness/spaces/<id>`. Di terminal, pilih space dengan `nug --space <nama> <perintah>`. Kuota tetap satu untuk semua space karena milik akun.
 
 ## Memakai Codex
 
@@ -134,6 +150,7 @@ Worker itu lalu bekerja di salinan terpisah dengan branch `feature/<item>`. Depe
 | `nug read <item>` | Lihat layar worker |
 | `nug stop <item>`, `nug resume <item>` | Hentikan atau lanjutkan sesi |
 | `nug close <item>`, `nug drop <item>` | Tutup pekerjaan sebagai selesai atau batal |
+| `nug space list`, `add`, `rename`, `remove` | Kelola space |
 | `nug fetch <proyek>` | Ambil keadaan terbaru dari remote tanpa mengubah branch dan file |
 | `nug inbox list`, `nug inbox show <id>` | Hal yang menunggu Anda |
 | `nug inbox add "<catatan>"` | Catat; tambah `--note` supaya koordinator tidak dikabari |

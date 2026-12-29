@@ -17,7 +17,17 @@ READ_ONLY_GIT = ["git status", "git diff", "git log", "git show", "git blame", "
 # ---------- shared ----------
 
 def worker_name(item_id: str) -> str:
-    return f"w-{item_id}"
+    return config.worker_terminal(item_id)
+
+
+def _run(name: str, title: str, cwd: Path, argv: list) -> str:
+    """Start a terminal in this space, which its own nug commands then keep to."""
+    settings = config.load_settings()
+    environment = {"NUG_SPACE": config.space()}
+    if os.environ.get("NUG_HOME"):
+        environment["NUG_HOME"] = os.environ["NUG_HOME"]
+    return terminal.run(name, str(cwd), argv, config.herdr_space(settings), (title, config.space_name(settings)),
+                        environment)
 
 
 def _template(name: str, **values) -> str:
@@ -105,7 +115,9 @@ def start(settings: dict, project_name: str, item_id: str | None, title: str | N
     repo = git.repo_root(Path(project["path"]).expanduser())
     isolated = project.get("worktree", False) if worktree is None else worktree
     cwd = config.home() / "worktrees" / project_name / item_id if isolated else repo
-    branch = f"feature/{item_id}" if isolated else git.current_branch(repo)
+    # Git allows a branch in one worktree only, and another space may use the same item name.
+    shared = config.space() != config.FIRST_SPACE and config.other_spaces_with(project["path"])
+    branch = f"feature/{item_id}{f'-{config.space()}' if shared else ''}" if isolated else git.current_branch(repo)
 
     reconcile()
     with store.connect() as db:
@@ -122,6 +134,8 @@ def start(settings: dict, project_name: str, item_id: str | None, title: str | N
         if not adapter.is_set_up():
             notices.append(f"{agent} akan meminta izin setiap kali mencatat. Cukup sekali jalankan: "
                            f"nug setup-agent {agent}")
+        notices += [f"folder ini juga sedang dipakai worker '{other}' di space {name}"
+                    for name, other in _others_in(cwd)]
         brief = _brief(settings, project_name, item_id, cwd, branch, task, isolated, adapter)
         argv = adapter.argv("start", _worker_context(item_id, project), mode, model, task=brief)
         address = _launch(worker_id, item_id, cwd, argv)
@@ -165,6 +179,19 @@ def _check_capacity(db, settings: dict, cwd: Path) -> None:
                        "atau minta persetujuan pengguna untuk memakai --worktree.")
 
 
+def _others_in(cwd: Path) -> list:
+    """(space, item) of workers from other spaces in the same folder. Allowed, but worth knowing."""
+    found = []
+    for name in config.space_ids():
+        if name != config.space():
+            with config.in_space(name):
+                title = config.space_name(config.load_settings())
+                with store.connect() as db:
+                    found += [(title, worker["item_id"]) for worker in store.live_workers(db)
+                              if worker["cwd"] == str(cwd)]
+    return found
+
+
 def _reserve(db, item_id: str, agent: str, mode: str, model: str | None, repo: Path, branch, cwd: Path) -> int:
     return db.execute(
         "INSERT INTO workers (item_id, name, agent, mode, model, repo, branch, cwd, started_at)"
@@ -174,7 +201,7 @@ def _reserve(db, item_id: str, agent: str, mode: str, model: str | None, repo: P
 
 
 def _launch(worker_id: int, item_id: str, cwd: Path, argv: list) -> str:
-    address = terminal.run(worker_name(item_id), str(cwd), argv, config.HERDR_SPACE)
+    address = _run(worker_name(item_id), f"w-{item_id}", cwd, argv)
     with store.connect() as db:
         store.update_worker(db, worker_id, terminal=address)
         store.add_event(db, item_id, "worker", f"Berjalan di terminal {address}, folder {cwd}")
@@ -418,7 +445,7 @@ def _notify_coordinator(settings: dict, item_id: str, decision: str | None, repo
     if decision:
         parts.append(f"Butuh putusan: {decision}")
     try:
-        coordinator = terminal.find_by_name(config.COORDINATOR_TERMINAL)
+        coordinator = terminal.find_by_name(config.coordinator_terminal())
         if coordinator is None:
             raise NugError("koordinator tidak berjalan")
         if coordinator["address"] == terminal.current():
@@ -434,13 +461,13 @@ def _notify_coordinator(settings: dict, item_id: str, decision: str | None, repo
 # ---------- coordinator ----------
 
 def start_coordinator(settings: dict, fresh: bool) -> dict:
-    if terminal.find_by_name(config.COORDINATOR_TERMINAL):
-        raise NugError("Koordinator sudah berjalan. Buka dengan: hc attach koordinator")
+    if terminal.find_by_name(config.coordinator_terminal()):
+        raise NugError(f"Koordinator sudah berjalan. Buka dengan: hc attach {config.coordinator_terminal()}")
     folder = config.coordinator_dir()
     notes = folder / "notes.md"
     config.write_atomic(folder / "AGENTS.md", _template(
         "coordinator.md", coordinator=settings["coordinator_name"], user=settings["user_name"],
-        nug=config.NUG_BIN, notes_path=notes, default_agent=settings["default_agent"],
+        nug=config.NUG_BIN, space=config.space_name(settings), notes_path=notes, default_agent=settings["default_agent"],
         agents=", ".join(f"`{name}`" for name in names_for("worker")),
         notes=notes.read_text().strip() if notes.exists() else "(belum ada)"))
     agent, nug = settings["coordinator_agent"], config.NUG_BIN
@@ -449,9 +476,9 @@ def start_coordinator(settings: dict, fresh: bool) -> dict:
     model = models.default_for(settings, adapter, "coordinator")
     allowed = ("list", "show", "projects", "models", "start", "send", "read", "resume",
                "inbox list", "inbox show", "inbox complete", "inbox close")
-    context = _context(config.COORDINATOR_TERMINAL, [f"{nug} {command}" for command in allowed])
+    context = _context(config.coordinator_terminal(), [f"{nug} {command}" for command in allowed])
     with store.connect() as db:
-        usage = store.last_usage(db, config.COORDINATOR_TERMINAL)
+        usage = store.last_usage(db, config.coordinator_terminal())
     session = usage["session_id"] if usage and usage["agent"] == agent and not fresh else None
     if session:
         argv = adapter.argv("resume", context, "ask", model, session_id=session)
@@ -459,12 +486,12 @@ def start_coordinator(settings: dict, fresh: bool) -> dict:
         argv = adapter.argv("start", context, "ask", model, task=(
             f"Jalankan {nug} list, lalu sapa {settings['user_name']} dalam maksimal tiga baris: "
             "siapa yang sedang bekerja dan apa yang menunggu putusan."))
-    address = terminal.run(config.COORDINATOR_TERMINAL, str(folder), argv, config.HERDR_SPACE)
+    address = _run(config.coordinator_terminal(), "koordinator", folder, argv)
     return {"terminal": address, "model": model, "remembers": bool(session)}
 
 
 def stop_coordinator() -> None:
-    entry = terminal.find_by_name(config.COORDINATOR_TERMINAL)
+    entry = terminal.find_by_name(config.coordinator_terminal())
     if entry is None:
         raise NugError("Koordinator tidak berjalan.")
     terminal.kill(entry["address"])

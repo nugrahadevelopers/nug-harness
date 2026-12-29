@@ -93,6 +93,8 @@ export class Board {
     const t = theme();
     const { board, error, boardFor } = this.source;
     const root = v_flex().id("nug-board").size_full().px(16).pt(20).pb(20).gap(12).bg(t.chrome).overflow_y_scrollbar();
+    if (this.source.foreign) return root.child(text("Space ini tidak memakai nug.", "title"))
+      .child(text("Giliran Anda di space lain ditandai kuning di kiri bawah.", "small", "muted"));
     if (!board) return root.child(error ? this.failure(UNREADABLE, error) : text("Memuat...", "small", "muted"));
     const waiting = turns(board);
     const hidden = board.items.find(item => item.worker && item.worker.terminal === boardFor);

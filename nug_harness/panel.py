@@ -42,7 +42,7 @@ def install() -> dict:
         shutil.copyfile(layout, backup)
     config.write_atomic(layout, wanted)
     # The panel watches this folder; it must exist before the first change.
-    (config.home() / "signal").mkdir(parents=True, exist_ok=True)
+    (config.root() / "signal").mkdir(parents=True, exist_ok=True)
     return {"mod": mod, "layout": layout, "backup": backup}
 
 

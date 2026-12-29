@@ -36,8 +36,9 @@ export class Quota {
   render() {
     const t = theme();
     const root = v_flex().id("nug-quota-details").size_full().p(16).gap(16).bg(t.popover).overflow_y_scrollbar();
-    if (!this.board) return root.child(text(this.error ?? "Memuat...", "small", "muted"));
-    return root.children(this.board.quota.filter(one => one.limits.length > 0).map(({ agent, captured_at, limits }) =>
+    const board = this.board ?? this.spaces[0]?.board;
+    if (!board) return root.child(text(this.error ?? "Memuat...", "small", "muted"));
+    return root.children(board.quota.filter(one => one.limits.length > 0).map(({ agent, captured_at, limits }) =>
       v_flex().gap(12)
         .child(h_flex().gap(8).items_center().child(agentIcon(agent, 15, "foreground")).child(text(agent, "head").flex_1())
           .child(text(ago(captured_at), "note", "dim")))

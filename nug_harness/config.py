@@ -2,14 +2,18 @@
 import json
 import os
 import re
+from contextlib import contextmanager
 from pathlib import Path
 
 from .errors import NugError
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 NUG_BIN = REPO_ROOT / "bin" / "nug"
-COORDINATOR_TERMINAL = "koordinator"
-HERDR_SPACE = "nug"
+# The first space keeps its files in the root itself; every other one has a folder in "spaces".
+FIRST_SPACE = "nug"
+FIRST_SPACE_NAME = "Utama"
+SPACE_ID = re.compile(r"nug|s[1-9]\d{0,2}")
+_chosen_space = None  # set by in_space
 
 DEFAULT_SETTINGS = {
     "coordinator_name": "Koordinator",
@@ -28,8 +32,59 @@ DEFAULT_SETTINGS = {
 ID_PATTERN = re.compile(r"[a-z0-9][a-z0-9_-]{0,29}")
 
 
-def home() -> Path:
+def root() -> Path:
     return Path(os.environ.get("NUG_HOME") or "~/.nug-harness").expanduser()
+
+
+def space() -> str:
+    """The space this command works in. Agents get theirs through NUG_SPACE."""
+    chosen = _chosen_space or os.environ.get("NUG_SPACE") or FIRST_SPACE
+    if not SPACE_ID.fullmatch(chosen):
+        raise NugError(f"Space '{chosen}' tidak valid.")
+    return chosen
+
+
+@contextmanager
+def in_space(name: str):
+    global _chosen_space
+    previous, _chosen_space = _chosen_space, name
+    try:
+        yield
+    finally:
+        _chosen_space = previous
+
+
+def space_ids() -> list:
+    """Every space that has been set up, oldest first."""
+    found = [path.parent.name for path in (root() / "spaces").glob("s*/settings.json")
+             if SPACE_ID.fullmatch(path.parent.name)]
+    return [FIRST_SPACE, *sorted(found, key=lambda name: int(name[1:]))]
+
+
+def home() -> Path:
+    """Where the current space keeps its settings, data, coordinator and worktrees."""
+    return root() if space() == FIRST_SPACE else root() / "spaces" / space()
+
+
+def coordinator_terminal() -> str:
+    # hc names are unique on the whole computer, so the other spaces add their id.
+    return "koordinator" if space() == FIRST_SPACE else f"koordinator-{space()}"
+
+
+def worker_terminal(item_id: str) -> str:
+    name = f"w-{item_id}" if space() == FIRST_SPACE else f"{space()}-{item_id}"
+    if len(name) > 32:
+        raise NugError(f"Nama item '{item_id}' terlalu panjang. Pakai maksimal {32 - len(name) + len(item_id)} karakter.")
+    return name
+
+
+def space_name(settings: dict) -> str:
+    return settings.get("space", {}).get("name") or (FIRST_SPACE_NAME if space() == FIRST_SPACE else space())
+
+
+def herdr_space(settings: dict) -> str:
+    """The Herdr space that shows this one."""
+    return settings.get("space", {}).get("herdr") or (FIRST_SPACE if space() == FIRST_SPACE else f"nug-{space()}")
 
 
 def coordinator_dir() -> Path:
@@ -59,6 +114,18 @@ def load_settings() -> dict:
     if not isinstance(stored, dict):
         raise NugError(f"{path} harus berisi objek JSON.")
     return {**DEFAULT_SETTINGS, **stored}
+
+
+def other_spaces_with(path: str) -> list:
+    """Names of the other spaces that hold the project in this folder too."""
+    found = []
+    for name in space_ids():
+        if name != space():
+            with in_space(name):
+                settings = load_settings()
+                if any(project["path"] == path for project in settings["projects"].values()):
+                    found.append(space_name(settings))
+    return found
 
 
 def save_settings(settings: dict) -> None:

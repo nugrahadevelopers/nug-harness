@@ -29,7 +29,9 @@ if command == "run":
         name = args[args.index("--name") + 1]
         program = args[split + 1:]
         if program[0] == "env":  # env replaces itself with the program it starts
-            program = program[2:]
+            program = program[1:]
+            while "=" in program[0]:
+                program = program[1:]
         state["terminals"][address] = {"address": address, "name": name, "status": "idle", "argv": program}
         state["runs"].append(args)
         out = {"address": address}

@@ -31,6 +31,13 @@ export class Commits {
     this.handle.focus();
   }
 
+  spaceChanged(cx) {
+    this.project = null;
+    this.fetchProblem = null;
+    this.clear();
+    this.load(cx);
+  }
+
   clear() {
     this.history = null;
     this.selected = null;

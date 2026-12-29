@@ -27,6 +27,12 @@ export class Inbox {
     this.handle.focus();
   }
 
+  spaceChanged(cx) {
+    this.selected = null;
+    this.closing.clear();
+    this.reply.set_value("");
+  }
+
   // Entries already with the coordinator stay visible below the ones that wait.
   passedOn() {
     return (this.board?.inbox ?? []).filter(entry => entry.state !== "open").map(entry => ({

@@ -39,18 +39,19 @@ export class Bar {
     const t = theme();
     const { title, note, agent, project } = this.subject();
     const waiting = turns(this.board).length;
-    setBadge(waiting ? String(waiting) : null);
+    const everywhere = this.spaces.reduce((sum, space) => sum + turns(space.board).length, 0);
+    setBadge(everywhere ? String(everywhere) : null);
     return h_flex().size_full().pl(20).pr(12).gap(8).items_center().border_b_1().border_color(t.border)
       .when(Boolean(agent), el => el.child(agentIcon(agent, 16, "foreground")))
       .child(text(title, "head").flex_none().max_w("50%").truncate())
       .child(text(note ?? "", "small", "dim").flex_1().min_w(0).truncate())
-      .child(waiting
+      .when(!this.foreign, el => el.child(waiting
         ? h_flex().id("nug-turns").h(32).pl(8).pr(12).gap(8).flex_none().items_center().rounded(8).bg(t.accent).cursor_pointer()
           .hover(s => s.opacity(0.9)).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(() => openInbox())
           .child(icon("inbox", 16, "accent_foreground")).child(text(`${waiting} giliran Anda`, "small", "accent_foreground").font_bold())
         : this.link("nug-turns", "inbox", "Giliran Anda", () => openInbox()))
-      .child(this.link("nug-kanban", "kanban", "Kanban", openKanban))
-      .child(this.link("nug-commits", "commit", "Commit", () => openCommits(project)))
+        .child(this.link("nug-kanban", "kanban", "Kanban", openKanban))
+        .child(this.link("nug-commits", "commit", "Commit", () => openCommits(project))))
       .child(iconButton("nug-toggle-board", "panel", "Tampilkan atau sembunyikan panel", () => run("layout.toggle", { id: "nug-board" })));
   }
 }

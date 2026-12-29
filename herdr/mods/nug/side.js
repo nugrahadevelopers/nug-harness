@@ -30,6 +30,14 @@ export class Side {
     });
   }
 
+  spaceChanged(cx) {
+    this.boardFor = null;
+    this.closing.clear();
+    // The same item name may exist in both spaces.
+    this.details.select(null, cx);
+    this.details.select(this.item()?.id ?? null, cx);
+  }
+
   // The item whose worker runs in the focused tab.
   item() {
     const terminal = focused()?.terminal;

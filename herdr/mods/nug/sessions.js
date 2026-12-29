@@ -3,11 +3,13 @@ import { h_flex, v_flex } from "gpui-base";
 import { agents, setAgentOrder, spaces, run, theme } from "herdr";
 import { follow } from "./data.js";
 import { quotaSummary } from "./quota.js";
+import { CoordinatorButton, openNewSpace, spaceSwitcher, spaceTitle } from "./spaces.js";
 import { itemNote, turnOf, turns } from "./turns.js";
-import { age, agentIcon, icon, itemLabel, liveAgent, openCapture, openTerminal, sessionLabel, status, text } from "./ui.js";
+import { age, agentIcon, button, icon, itemLabel, liveAgent, openCapture, openTerminal, sessionLabel, status, text } from "./ui.js";
 
 export class Sessions {
   constructor(cx) {
+    this.starter = new CoordinatorButton();
     follow(this, cx);
   }
 
@@ -33,8 +35,9 @@ export class Sessions {
   coordinator(waiting) {
     const { coordinator } = this.board ?? {};
     if (!coordinator) {
-      return text(this.board ? "Koordinator tidak berjalan. Jalankan: nug coordinator start" : this.error ?? "Memuat...",
-        "small", "muted").px(12).py(8);
+      return v_flex().px(12).py(8).gap(12).items_start()
+        .child(text(this.board ? "Koordinator belum berjalan." : this.error ?? "Memuat...", "small", "muted"))
+        .when(Boolean(this.board), el => el.child(this.starter.render()));
     }
     const live = liveAgent(coordinator.terminal);
     const label = sessionLabel(live?.status ?? coordinator.session?.state);
@@ -45,6 +48,13 @@ export class Sessions {
     }, () => openTerminal(coordinator.terminal));
   }
 
+  // A Herdr space that nug knows nothing about.
+  invitation() {
+    return v_flex().px(12).py(16).gap(12).items_start()
+      .child(text("Space ini belum memakai nug, jadi tidak punya koordinator.", "small", "muted"))
+      .child(button("nug-space-adopt", "Pakai nug di sini", {}, () => openNewSpace(spaces().find(one => one.active)?.id)));
+  }
+
   render() {
     const t = theme();
     const items = this.board?.items ?? [];
@@ -53,7 +63,7 @@ export class Sessions {
     const known = [this.board?.coordinator?.terminal, ...items.map(item => item.worker?.terminal)].filter(Boolean);
     setAgentOrder(known);
     // Tabs nug did not start stay reachable: this layout has no tab bar.
-    const others = spaces().flatMap(space => space.tabs.map(tab => ({ space, tab })))
+    const others = spaces().filter(space => space.active).flatMap(space => space.tabs.map(tab => ({ space, tab })))
       .filter(({ tab }) => !live.some(agent => agent.tab === tab.id && known.includes(agent.address)));
     const mine = items.filter(item => turnOf(waiting, item));
     const running = items.filter(item => !turnOf(waiting, item));
@@ -64,12 +74,12 @@ export class Sessions {
     const count = workers && `${workers.running} dari ${workers.max} worker`;
 
     return v_flex().size_full().bg(t.chrome)
-      .child(div().h(48).flex_none())
-      .child(h_flex().id("nug-capture").mx(8).h(34).px(12).gap(8).flex_none().items_center().rounded(8).border_1()
+      .child(spaceTitle(this.spaces.length > 0))
+      .when(!this.foreign, el => el.child(h_flex().id("nug-capture").mx(8).h(34).px(12).gap(8).flex_none().items_center().rounded(8).border_1()
         .border_color(t.input).cursor_pointer().hover(s => s.bg(t.hover)).on_click(openCapture)
-        .child(icon("note", 15)).child(text("Catat sesuatu", "small", "muted")))
+        .child(icon("note", 15)).child(text("Catat sesuatu", "small", "muted"))))
       .child(v_flex().id("nug-session-list").flex_1().min_h(0).px(8).pt(8).pb(12).gap(4).overflow_y_scrollbar()
-        .child(this.coordinator(waiting))
+        .when(!this.foreign, el => el.child(this.coordinator(waiting)))
         .when(mine.length > 0, el => el.child(group("Giliran Anda", running.length ? null : count, "accent")))
         .children(mine.map(item => this.worker(item, turnOf(waiting, item))))
         .when(running.length > 0, el => el.child(group("Sedang berjalan", count)))
@@ -83,7 +93,9 @@ export class Sessions {
             .bg(active ? t.selected : t.chrome).hover(s => s.bg(active ? t.selected : t.hover))
             .on_click(() => run("tab.select", { id: tab.id })).child(icon("terminal", 14, "dim"))
             .child(text(tab.named ? tab.name : `${space.name}, tab ${tab.index}`, "body", "muted").flex_1().min_w(0).truncate());
-        })))
-      .child(quotaSummary(this.board?.quota ?? []));
+        }))
+        .when(this.foreign, el => el.child(this.invitation())))
+      .child(quotaSummary((this.board ?? this.spaces[0]?.board)?.quota ?? []))
+      .child(spaceSwitcher(this.spaces));
   }
 }
