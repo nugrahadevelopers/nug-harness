@@ -15,6 +15,11 @@ async function call(args) {
 
 export const readItem = async (id) => JSON.parse(await call(["show", id, "--json"]));
 
+export const readCommits = async (project) => JSON.parse(await call(["commits", ...(project ? [project] : [])]));
+export const readCommit = async (project, hash) => JSON.parse(await call(["commit", project, "--hash", hash]));
+export const readChanges = async (project, folder) => JSON.parse(await call(["commit", project, "--folder", folder]));
+export const fetchProject = (project) => call(["fetch", project]);
+
 export function openFolder(path) {
   exec("open", [path]);
 }

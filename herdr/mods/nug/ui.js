@@ -12,6 +12,8 @@ export const openCapture = () =>
 // Sizes up to 1 are a share of the window.
 export const openKanban = () =>
   openOverlay({ mod: "nug", props: { view: "kanban" }, kind: "dialog", width: 0.94, height: 0.88 });
+export const openCommits = (project) =>
+  openOverlay({ mod: "nug", props: { view: "commits", project }, kind: "dialog", width: 0.94, height: 0.88 });
 export const openQuota = (height) =>
   openOverlay({ mod: "nug", props: { view: "quota" }, kind: "popup", width: 300, height });
 export const openTerminal = (terminal) => run("agent.focus", { terminal });

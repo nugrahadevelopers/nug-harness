@@ -6,7 +6,7 @@ import textwrap
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from . import config, git, inbox, models, panel, store, terminal, usage, workers
+from . import config, git, history, inbox, models, panel, store, terminal, usage, workers
 from .errors import NugError
 
 # How much finished work the panel shows; "nug list --all" has the rest.
@@ -41,6 +41,15 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--agent")
     sub.add_argument("--base", help="branch dasar worker; bawaan: branch utama origin")
     sub.add_argument("--worktree", action="store_true", help="selalu pakai worktree terpisah untuk proyek ini")
+
+    sub = add("commits", run_commits, "riwayat git satu proyek sebagai JSON (dipakai panel)")
+    sub.add_argument("project", nargs="?", help="bawaan: proyek pertama")
+    sub = add("commit", run_commit, "rincian satu commit, atau yang belum di-commit di satu folder, sebagai JSON")
+    sub.add_argument("project")
+    which = sub.add_mutually_exclusive_group(required=True)
+    which.add_argument("--hash")
+    which.add_argument("--folder")
+    add("fetch", run_fetch, "ambil keadaan terbaru dari remote; branch dan file Anda tidak berubah").add_argument("project")
 
     sub = add("models", run_models, "daftar model dan model bawaan")
     sub.add_argument("--agent")
@@ -216,6 +225,33 @@ def run_project_add(args) -> None:
     settings["projects"] = {**settings["projects"], args.name: project}
     config.save_settings(settings)
     print(f"Proyek '{args.name}' ditambahkan: {project['path']}")
+
+
+def run_commits(args) -> None:
+    projects = config.load_settings()["projects"]
+    name = args.project or next(iter(projects), None)
+    result = {"project": name, "projects": list(projects)}
+    if name:
+        result.update(history.commits(_project_folder(name)))
+    print(json.dumps(result, ensure_ascii=False))
+
+
+def run_commit(args) -> None:
+    repo = _project_folder(args.project)
+    result = history.commit(repo, args.hash) if args.hash else history.uncommitted(repo, args.folder)
+    print(json.dumps(result, ensure_ascii=False))
+
+
+def run_fetch(args) -> None:
+    git.fetch(_project_folder(args.project))
+    print(f"Keadaan terbaru '{args.project}' sudah diambil.")
+
+
+def _project_folder(name: str) -> Path:
+    folder = Path(config.get_project(config.load_settings(), name)["path"])
+    if not folder.is_dir():
+        raise NugError(f"Folder {folder} tidak ditemukan. Periksa path proyek '{name}' di {config.settings_path()}.")
+    return folder
 
 
 def run_panel(args) -> None:

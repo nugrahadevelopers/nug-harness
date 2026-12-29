@@ -77,6 +77,7 @@ Perintah ini menambah layout `nug` tanpa mengubah layout lain. Tampilkan dengan 
 | Kanan, rincian worker | Muncul saat tab worker dibuka: Ringkas, Detail, dan Riwayat. Tombol **Semua** kembali ke Giliran Anda |
 | Tombol Giliran Anda | Daftar yang sama dalam jendela besar, dengan konteks, tautan, dan kolom jawaban sendiri |
 | Tombol Kanban | Semua pekerjaan dalam empat kolom, termasuk yang ditutup dalam 7 hari terakhir; klik kartu untuk rinciannya |
+| Tombol Commit | Grafik riwayat git setiap proyek terdaftar: branch, merge, yang belum di-commit, dan yang belum di-push. Klik commit untuk melihat pesan, file, dan pekerjaan yang berjalan saat itu |
 | Catat sesuatu | Menulis catatan cepat dan memilih kapan muncul |
 
 Warna kuning hanya berarti giliran Anda. Yang masuk ke Giliran Anda:
@@ -85,6 +86,8 @@ Warna kuning hanya berarti giliran Anda. Yang masuk ke Giliran Anda:
 - **Permintaan izin.** Tetap dijawab di tab worker; **Buka tab untuk menjawab** membawa Anda ke sana.
 - **Laporan selesai.** Ditulis worker sebagai markdown dan ditampilkan rapi, lengkap dengan daftar, tabel, dan kode. Hilang setelah pekerjaannya ditutup atau worker diberi pesan baru.
 - **Catatan Anda**, setelah waktunya tiba.
+
+Layar Commit hanya untuk melihat. **Ambil terbaru** menjalankan `git fetch`, jadi branch dan file Anda tidak berubah. Kaitan commit dengan pekerjaan dihitung dari branch dan waktunya, sehingga commit Anda sendiri saat worker berjalan bisa ikut terkait.
 
 Pekerjaan bisa ditutup dengan dua cara. Lewat koordinator, ia merangkum laporan lalu meminta persetujuan Anda. Lewat tombol **Tutup pekerjaan** atau **Batalkan** di panel, `nug` menutupnya langsung setelah Anda konfirmasi, tanpa memakai token.
 
@@ -131,6 +134,7 @@ Worker itu lalu bekerja di salinan terpisah dengan branch `feature/<item>`. Depe
 | `nug read <item>` | Lihat layar worker |
 | `nug stop <item>`, `nug resume <item>` | Hentikan atau lanjutkan sesi |
 | `nug close <item>`, `nug drop <item>` | Tutup pekerjaan sebagai selesai atau batal |
+| `nug fetch <proyek>` | Ambil keadaan terbaru dari remote tanpa mengubah branch dan file |
 | `nug inbox list`, `nug inbox show <id>` | Hal yang menunggu Anda |
 | `nug inbox add "<catatan>"` | Catat; tambah `--note` supaya koordinator tidak dikabari |
 | `nug inbox answer <id> --option 1` atau `--text "<jawaban>"` | Jawab lewat terminal |

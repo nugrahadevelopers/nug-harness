@@ -3,7 +3,7 @@ import { h_flex } from "gpui-base";
 import { focused, run, setBadge, spaces, theme } from "herdr";
 import { follow } from "./data.js";
 import { turns } from "./turns.js";
-import { agentIcon, icon, iconButton, liveAgent, openInbox, openKanban, sessionLabel, text } from "./ui.js";
+import { agentIcon, icon, iconButton, liveAgent, openCommits, openInbox, openKanban, sessionLabel, text } from "./ui.js";
 
 export class Bar {
   constructor(cx) {
@@ -21,7 +21,8 @@ export class Bar {
     }
     const item = items.find(one => one.worker?.terminal === terminal);
     if (terminal && item) {
-      return { title: item.title, note: [item.project, item.worker.branch].filter(Boolean).join(", "), agent: item.worker.agent };
+      return { title: item.title, note: [item.project, item.worker.branch].filter(Boolean).join(", "), agent: item.worker.agent,
+        project: item.project };
     }
     const space = spaces().find(s => s.id === focused()?.space) ?? spaces().find(s => s.active);
     return { title: space?.tabs.find(tab => tab.active)?.name ?? "Belum ada tab" };
@@ -36,7 +37,7 @@ export class Bar {
 
   render() {
     const t = theme();
-    const { title, note, agent } = this.subject();
+    const { title, note, agent, project } = this.subject();
     const waiting = turns(this.board).length;
     setBadge(waiting ? String(waiting) : null);
     return h_flex().size_full().pl(20).pr(12).gap(8).items_center().border_b_1().border_color(t.border)
@@ -49,6 +50,7 @@ export class Bar {
           .child(icon("inbox", 16, "accent_foreground")).child(text(`${waiting} giliran Anda`, "small", "accent_foreground").font_bold())
         : this.link("nug-turns", "inbox", "Giliran Anda", () => openInbox()))
       .child(this.link("nug-kanban", "kanban", "Kanban", openKanban))
+      .child(this.link("nug-commits", "commit", "Commit", () => openCommits(project)))
       .child(iconButton("nug-toggle-board", "panel", "Tampilkan atau sembunyikan panel", () => run("layout.toggle", { id: "nug-board" })));
   }
 }

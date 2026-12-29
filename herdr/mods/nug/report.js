@@ -1,11 +1,11 @@
-// Worker reports are Markdown: drawn in full where they are read, as plain text on cards.
+// Worker reports and commit messages are Markdown: drawn in full where they are read, as plain text on cards.
 import { div } from "gpui-kit";
 import { TextView } from "gpui-base";
 import { theme } from "herdr";
 import { openLink } from "./data.js";
 import { shorten } from "./ui.js";
 
-// A report comes from an agent, so it may not load pictures or HTML; pictures become links.
+// Someone else wrote it, so it may not load pictures or HTML; pictures become links.
 // id: unique per place and item, because it holds the selection.
 export function report(id, markdown, size = 14) {
   return div().text_size(size).line_height(`${size + 7}px`).text_color(theme().foreground)
