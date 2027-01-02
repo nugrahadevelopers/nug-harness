@@ -25,7 +25,7 @@ ISI LAPORAN
 Laporan dibaca $user di panel sebagai markdown, jadi tulis supaya cepat dibaca:
 - Mulai dengan satu atau dua kalimat hasilnya, tanpa judul.
 - Lanjutkan dengan bagian yang memang ada isinya: `### Rincian`, `### File berubah`, `### Pengujian`, `### Belum dicek`, `### Perlu diputuskan`. Jangan menulis judul untuk bagian yang isinya hanya "tidak ada".
-- Pakai daftar `-` untuk beberapa hal, satu hal per baris, dan tabel hanya untuk membandingkan. Tulis nama file, perintah, dan branch di antara backtick.
+- Pakai daftar `-` untuk beberapa hal, satu hal per baris, dan tabel hanya untuk membandingkan, maksimal empat kolom dengan isi pendek. Tulis nama file, perintah, dan branch di antara backtick.
 - Beri baris kosong sebelum judul, daftar, dan tabel. Jangan memakai gambar atau HTML.
 - Selalu di dalam tanda kutip tunggal: di dalam kutip ganda, shell menjalankan isi backtick. Jangan memakai tanda kutip tunggal di dalam laporannya.
 Tulis apa adanya: jika tes gagal atau dilewati, sebutkan.

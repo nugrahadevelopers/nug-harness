@@ -3,13 +3,14 @@ import { div } from "gpui-kit";
 import { TextView } from "gpui-base";
 import { theme } from "herdr";
 import { openLink } from "./data.js";
+import { readable } from "./markdown.js";
 import { shorten } from "./ui.js";
 
 // Someone else wrote it, so it may not load pictures or HTML; pictures become links.
-// id: unique per place and item, because it holds the selection.
+// id: unique per place and item, because it holds the selection. The side panel, which is narrow, uses size 13.
 export function report(id, markdown, size = 14) {
   return div().text_size(size).line_height(`${size + 7}px`).text_color(theme().foreground)
-    .child(TextView.markdown(id, markdown.replaceAll("![", "[")).raw_html(false).selectable(true)
+    .child(TextView.markdown(id, readable(markdown, size < 14 ? 45 : 85).replaceAll("![", "[")).raw_html(false).selectable(true)
       .on_link_click((url) => openLink(url)));
 }
 

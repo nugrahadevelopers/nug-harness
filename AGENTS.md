@@ -5,7 +5,7 @@
 - Python 3.12, hanya pustaka bawaan. Nama kode dan komentar berbahasa Inggris; teks untuk pengguna berbahasa Indonesia.
 - Inti (`nug_harness/`) tidak boleh menyebut nama agent. Semua yang khusus satu agent berada di `adapters/<nama>/`.
 - Hanya `nug_harness/store.py` yang menentukan skema data, dan hanya `nug_harness/terminal.py` yang memanggil `hc` atau `herdr-app`.
-- Teks yang dikirim ke terminal wajib melewati `terminal.one_line` dan `terminal.send`, supaya tidak pernah diketik ke shell. Laporan disimpan sebagai markdown lewat `terminal.markdown`, dan panel menampilkannya lewat `report.js`, tanpa HTML dan gambar.
+- Teks yang dikirim ke terminal wajib melewati `terminal.one_line` dan `terminal.send`, supaya tidak pernah diketik ke shell. Laporan disimpan sebagai markdown lewat `terminal.markdown`, dan panel menampilkannya lewat `report.js`, tanpa HTML dan gambar. Kesalahan markdown yang umum dari agent diperbaiki di `markdown.js`, hanya untuk tampilan.
 - Worktree hanya boleh dihapus lewat `git.remove_if_saved`, tanpa `--force`. Jika ragu, pertahankan. Jangan pernah menghapus branch atau folder proyek pengguna. Jangan menjawab dialog izin agent.
 - Setiap space punya folder data sendiri lewat `config.home()`; yang dipakai bersama hanya `config.root()`. Jangan menulis nama terminal atau space Herdr langsung, pakai fungsi di `config.py`. Perintah yang melihat semua space hanya untuk pengguna.
 - `herdr-app` selalu mengenai jendela pengguna, juga saat `HC_SESSION` diisi. Jangan memulai worker uji dengan `herdr-app` di `PATH`.

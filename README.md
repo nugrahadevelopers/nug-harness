@@ -85,7 +85,7 @@ Warna kuning hanya berarti giliran Anda. Yang masuk ke Giliran Anda:
 
 - **Pertanyaan worker.** Jawabannya dikirim ke koordinator, lalu diteruskan ke worker.
 - **Permintaan izin.** Tetap dijawab di tab worker; **Buka tab untuk menjawab** membawa Anda ke sana.
-- **Laporan selesai.** Ditulis worker sebagai markdown dan ditampilkan rapi, lengkap dengan daftar, tabel, dan kode. Hilang setelah pekerjaannya ditutup atau worker diberi pesan baru.
+- **Laporan selesai.** Ditulis worker sebagai markdown dan ditampilkan rapi, lengkap dengan daftar, tabel, dan kode. Tabel yang terlalu lebar untuk tempatnya disusun ke bawah, satu kelompok per baris. Hilang setelah pekerjaannya ditutup atau worker diberi pesan baru.
 - **Catatan Anda**, setelah waktunya tiba.
 
 Layar Commit hanya untuk melihat. **Ambil terbaru** menjalankan `git fetch`, jadi branch dan file Anda tidak berubah. Kaitan commit dengan pekerjaan dihitung dari branch dan waktunya, sehingga commit Anda sendiri saat worker berjalan bisa ikut terkait.
