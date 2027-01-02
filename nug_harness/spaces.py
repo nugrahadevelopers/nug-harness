@@ -114,6 +114,7 @@ def remove(name: str) -> Path:
         for address, entry in live.items():
             if address in running or entry.get("name") == coordinator:
                 terminal.kill(address)
+        terminal.clear_leftover(coordinator)
         for repo, path, base in _worktrees():
             git.remove_if_saved(repo, path, base)
         home = config.home()

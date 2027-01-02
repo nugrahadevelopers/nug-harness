@@ -346,6 +346,8 @@ def finish(item_id: str, status: str, note: str | None) -> dict:
         last = store.last_worker(db, item_id)
     if worker and worker["terminal"]:
         terminal.kill(worker["terminal"])
+    else:
+        terminal.clear_leftover(worker_name(item_id))
     with store.connect() as db:
         if worker:
             store.update_worker(db, worker["id"], ended_at=store.now())

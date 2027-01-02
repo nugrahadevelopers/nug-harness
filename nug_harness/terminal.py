@@ -10,6 +10,7 @@ from .errors import NugError
 
 # hc waits up to 60 s for a person's unfinished draft before it types.
 SEND_TIMEOUT = 90
+SHELLS = {"zsh", "bash", "sh", "dash", "ksh", "tcsh", "fish", "nu"}
 CONTROL_CHARACTERS = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]+")
 
 
@@ -57,8 +58,35 @@ def current() -> str | None:
 
 
 def live() -> dict:
-    """Live terminals by address."""
-    return {entry["address"]: entry for entry in _hc("ls").get("terminals", [])}
+    """Live terminals by address, without the shells Herdr puts in place of lost ones."""
+    return {entry["address"]: entry for entry in _hc("ls").get("terminals", []) if not _leftover(entry)}
+
+
+def _leftover(entry: dict) -> dict | None:
+    """Details of a shell that took the place, and the name, of a terminal Herdr lost.
+
+    After a restart of its core, Herdr opens a shell there and never runs the original
+    command again. nug itself starts every program through env, never as a shell.
+    """
+    if not entry.get("name") or entry.get("agent") not in SHELLS:
+        return None
+    try:
+        details = _hc("get", entry["address"])
+    except NugError:
+        return None
+    argv = details.get("argv") or [""]
+    return details if os.path.basename(argv[0]).lstrip("-") in SHELLS else None
+
+
+def clear_leftover(name: str) -> bool:
+    """Close the shell left under this name, so that it can be used again. False while it runs something."""
+    for entry in _hc("ls").get("terminals", []):
+        details = _leftover(entry) if entry.get("name") == name else None
+        if details:
+            if (details.get("foreground") or {}).get("pid") != details.get("pid"):
+                return False
+            kill(entry["address"])
+    return True
 
 
 def find_by_name(name: str) -> dict | None:
@@ -77,6 +105,9 @@ def run(name: str, cwd: str, argv: list, space: str, titles: tuple, environment:
                "--label", f"herdr.space={space}", "--label", f"herdr.tab={space}-{name}", "--", *argv]
     if shutil.which("hc") is None:
         raise NugError("Perintah 'hc' tidak ditemukan. Pasang Herdr dulu.")
+    before = _spaces()
+    if not clear_leftover(name):
+        raise NugError(f"Tab '{titles[0]}' sedang menjalankan perintah lain. Selesaikan atau tutup dulu tab itu.")
     result = subprocess.run(command, capture_output=True, text=True, timeout=60)
     try:
         data = json.loads(result.stdout or result.stderr)
@@ -86,6 +117,7 @@ def run(name: str, cwd: str, argv: list, space: str, titles: tuple, environment:
         detail = (data.get("error") or {}).get("message") or (result.stderr or result.stdout).strip()
         raise NugError(f"Terminal '{name}' gagal dijalankan: {detail}")
     _name_tab(space, name, titles)
+    _keep_place(space, before)
     return data["address"]
 
 
@@ -94,6 +126,28 @@ def _name_tab(space: str, name: str, titles: tuple) -> None:
     tab_title, space_title = titles
     if _do("tab.rename", "--id", f"{space}-{name}", "--name", tab_title):
         rename_space(space, space_title)
+
+
+def _spaces() -> list:
+    """Herdr's spaces in order, or nothing while the app is closed."""
+    if shutil.which("herdr-app") is None:
+        return []
+    try:
+        result = subprocess.run(["herdr-app", "ls"], capture_output=True, text=True, timeout=5)
+        return json.loads(result.stdout).get("spaces", [])
+    except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError):
+        return []
+
+
+def _keep_place(space: str, before: list) -> None:
+    """Closing a left shell may close its space; the new one would come last, under another number."""
+    was = next((index for index, one in enumerate(before) if one["id"] == space), None)
+    now = [one["id"] for one in _spaces()]
+    if was is None or space not in now or now.index(space) == was:
+        return
+    _do("space.move", "--id", space, "--index", str(was + 1), tries=1)  # counted from 1
+    if before[was].get("active"):
+        _do("space.select", "--id", space, tries=1)
 
 
 def rename_space(space: str, title: str) -> None:

@@ -209,6 +209,47 @@ class NugTest(NugCase):
         self.assertEqual(run[run.index("--conversation") + 1], "abc-123")
         self.assertEqual(self.item("a")["worker"]["terminal"], "t2")
 
+    def test_shells_left_by_a_herdr_restart_are_not_sessions(self):
+        self.nug("coordinator", "start")
+        self.nug("start", "app", "--item", "a", "--task", "x")
+        self.assertTrue(json.loads(self.nug("board"))["coordinator"])
+        self.lose_terminals()
+        self.assertIsNone(json.loads(self.nug("board"))["coordinator"])
+        self.assertIn("sesi tidak berjalan", self.nug("list"))
+        self.nug("coordinator", "start")
+        self.nug("resume", "a")
+        self.assertEqual({entry["name"]: entry["agent"] for entry in self.hc["terminals"].values()},
+                         {"koordinator": "agy", "w-a": "agy"})
+
+    def test_starting_over_a_left_shell_keeps_the_place_of_the_space(self):
+        self.nug("coordinator", "start")
+        self.lose_terminals()
+        log = self.root / "herdr.log"
+        app = self.root / "bin" / "herdr-app"
+        # Herdr drops the space with its only tab, and adds it again at the end.
+        app.write_text(f"""#!/bin/sh
+if [ "$1" = ls ]; then
+  if [ -e {log} ]; then echo '{{"spaces": [{{"id": "other"}}, {{"id": "nug"}}]}}'
+  else echo '{{"spaces": [{{"id": "nug", "active": true}}, {{"id": "other"}}]}}'; fi
+else echo "$@" >> {log}; fi
+""")
+        app.chmod(0o755)
+        self.nug("coordinator", "start")
+        self.assertEqual(log.read_text().splitlines()[-2:],
+                         ["do space.move --id nug --index 1", "do space.select --id nug"])
+
+    def test_a_left_shell_in_use_is_kept(self):
+        self.nug("coordinator", "start")
+        self.lose_terminals(front=2)
+        self.assertIn("perintah lain", self.nug("coordinator", "start", fails=True))
+        self.assertEqual(list(self.hc["terminals"]), ["t1"])
+
+    def test_closing_an_item_closes_its_left_shell(self):
+        self.nug("start", "app", "--item", "a", "--task", "x")
+        self.lose_terminals()
+        self.nug("close", "a")
+        self.assertEqual(self.hc["terminals"], {})
+
     def test_resume_without_session_uses_history(self):
         self.nug("start", "app", "--item", "a", "--task", "tugas asli")
         self.nug("progress", "a", "langkah satu beres")

@@ -90,6 +90,8 @@ Warna kuning hanya berarti giliran Anda. Yang masuk ke Giliran Anda:
 
 Layar Commit hanya untuk melihat. **Ambil terbaru** menjalankan `git fetch`, jadi branch dan file Anda tidak berubah. Kaitan commit dengan pekerjaan dihitung dari branch dan waktunya, sehingga commit Anda sendiri saat worker berjalan bisa ikut terkait.
 
+Jika Mac mulai ulang atau layanan inti Herdr terhenti, koordinator dan worker ikut berhenti dan tab-nya berisi shell biasa. Panel menampilkannya sebagai tidak berjalan. Klik **Jalankan koordinator** di kiri, dan lanjutkan worker dengan `nug resume <item>`; percakapannya tersambung lagi.
+
 Pekerjaan bisa ditutup dengan dua cara. Lewat koordinator, ia merangkum laporan lalu meminta persetujuan Anda. Lewat tombol **Tutup pekerjaan** atau **Batalkan** di panel, `nug` menutupnya langsung setelah Anda konfirmasi, tanpa memakai token.
 
 Catatan yang diakhiri waktu akan ditunda, misalnya `balas Andi besok 9`, `cek server 2j`, `kirim laporan jumat`, atau `telepon bank nanti sore`.

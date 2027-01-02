@@ -32,7 +32,8 @@ if command == "run":
             program = program[1:]
             while "=" in program[0]:
                 program = program[1:]
-        state["terminals"][address] = {"address": address, "name": name, "status": "idle", "argv": program}
+        state["terminals"][address] = {"address": address, "name": name, "status": "idle", "argv": program,
+                                       "agent": os.path.basename(program[0]), "launched": args[split + 1:]}
         state["runs"].append(args)
         out = {"address": address}
 elif command == "ls":
@@ -43,7 +44,7 @@ elif command == "ls":
         state = json.load(open(path))
 elif command == "get":
     found = lookup(args[1])
-    out, code = ({**found, "foreground": {"argv": found["argv"]}, "status": {"state": found["status"], "msg": "izin"}}, 0) if found else error("not_found", "no terminal")
+    out, code = ({**found, "argv": found["launched"], "pid": 1, "foreground": {"argv": found["argv"], "pid": found.get("front", 1)}, "status": {"state": found["status"], "msg": "izin"}}, 0) if found else error("not_found", "no terminal")
 elif command == "send":
     found = lookup(args[1])
     if found["status"] == "blocked":
@@ -114,6 +115,11 @@ class NugCase(unittest.TestCase):
     @property
     def hc(self):
         return json.loads((self.root / "hc.json").read_text())
+
+    def lose_terminals(self, **changes):
+        """What Herdr does when its core restarts: same address and name, but only a shell."""
+        shell = {"argv": ["/bin/zsh", "-l"], "launched": ["/bin/zsh", "-l"], "agent": "zsh", "status": None, **changes}
+        self.change_hc(lambda state: [entry.update(shell) for entry in state["terminals"].values()])
 
     def change_hc(self, change):
         state = self.hc

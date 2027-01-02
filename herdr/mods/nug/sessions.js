@@ -38,7 +38,7 @@ export class Sessions {
     const { coordinator } = this.board ?? {};
     if (!coordinator) {
       return v_flex().px(12).py(8).gap(12).items_start()
-        .child(text(this.board ? "Koordinator belum berjalan." : this.error ?? "Memuat...", "small", "muted"))
+        .child(text(this.board ? "Koordinator tidak berjalan." : this.error ?? "Memuat...", "small", "muted"))
         .when(Boolean(this.board), el => el.child(this.starter.render()));
     }
     const live = liveAgent(coordinator.terminal);
